@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Hộp Nhạc Mộng Mơ</title>
+<meta name="theme-color" content="#0b1a20">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=Dancing+Script:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Bản Standard: màn hình dọc chia đôi 1:1. Nửa trên: vật pha lê lơ lửng. Nửa dưới: bộ phát nhạc. Thanh chọn ở đáy. */
+:root{color-scheme:dark;--bg:#0b1a20;--ink:#eef6f8;--soft:#a9c3cb;--rose:#ff9ec4;--panel:rgba(14,34,42,.86);--line:rgba(255,255,255,.16)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,sans-serif}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(120% 70% at 50% 30%,#1d4250 0%,#0f2830 50%,#081418 100%)}
+.view{position:relative;flex:1 1 0;overflow:hidden}
+.view canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+.top{position:absolute;left:max(14px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));pointer-events:none;z-index:2}
+.top h1{margin:0;font-size:clamp(18px,4.6vw,26px);line-height:1.1;font-weight:700;letter-spacing:-.01em}
+.top p{margin:2px 0 0;color:var(--soft);font-size:13px}
+#objName{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));font-size:13px;color:var(--soft);pointer-events:none;text-align:right;max-width:45%;transition:opacity .5s}
+#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:8px;font-size:12px;color:var(--soft);background:rgba(0,0,0,.3);padding:5px 12px;border-radius:99px;white-space:nowrap;transition:opacity .6s;pointer-events:none}
+#info{position:absolute;left:12px;right:12px;bottom:10px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 10px 40px rgba(0,0,0,.35);z-index:3}
+#info[hidden]{display:none}
+#info h2{margin:0 36px 4px 0;font-size:17px;line-height:1.25;color:var(--rose)}
+#info p{margin:0;font-size:14px;line-height:1.45;color:#d8e8ec}
+#info .x{position:absolute;right:4px;top:4px;width:40px;height:40px;border:0;background:none;color:var(--soft);font-size:24px;cursor:pointer;border-radius:10px}
+.dock{flex:none;padding:8px max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-bottom));display:grid;gap:8px;background:rgba(5,14,18,.92);border-top:1px solid var(--line)}
+.sel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sel label{display:grid;gap:2px;font-size:11px;color:var(--soft);font-weight:600;letter-spacing:.02em}
+.sel select{width:100%;min-height:40px;font:500 14px "Be Vietnam Pro",sans-serif;padding:0 8px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--ink)}
+.sel option{background:#10262e;color:#fff}
+.row{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px}
+.btn{min-height:46px;padding:0 8px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);font:600 14px "Be Vietnam Pro",sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center;line-height:1.2}
+.btn.main{background:var(--rose);color:#2a0f1c;border-color:var(--rose);font-size:15px}
+.btn svg{width:18px;height:18px;fill:currentColor}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#engrave{position:absolute;left:12px;right:12px;bottom:10px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:12px;z-index:4}
+#engrave[hidden]{display:none}
+#engrave label{display:block;font-size:13px;color:var(--soft);margin-bottom:6px}
+#engrave form{display:flex;gap:8px}
+#engrave input{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.3);color:var(--ink);font:16px "Be Vietnam Pro",sans-serif;padding:0 12px}
+#err{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:24px;background:var(--bg);z-index:9}
+@media(min-width:900px) and (min-aspect-ratio:1/1){
+  /* màn hình ngang rộng: vẫn giữ 1:1 nhưng đặt giữa, như một chiếc phone lớn */
+  #app{left:50%;right:auto;width:min(640px,100vw);transform:translateX(-50%);border-left:1px solid var(--line);border-right:1px solid var(--line)}
+}
+@media(prefers-reduced-motion:reduce){#hint,#objName{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <section class="view" id="botv" aria-label="Hộp nhạc pha lê">
+    <div id="hint">Kéo để xoay · chạm vào bộ phận để xem giải thích</div>
+    <aside id="info" hidden aria-live="polite"><button class="x" id="infoClose" aria-label="Đóng">×</button><h2 id="infoT"></h2><p id="infoD"></p></aside>
+    <div id="engrave" hidden>
+      <label for="engText">Lời chúc khắc quanh đế (hiện cả 4 phía)</label>
+      <form id="engForm"><input id="engText" maxlength="42" autocomplete="off"><button class="btn main" style="min-width:0;padding:0 14px">Khắc</button></form>
+    </div>
+  </section>
+  <div class="dock">
+    <div class="sel">
+      <label>Vật pha lê<select id="objSel"></select></label>
+      <label>Đổi vật ngẫu nhiên<select id="timerSel">
+        <option value="0">Tắt (giữ nguyên)</option><option value="5">Mỗi 5 giây</option><option value="30">Mỗi 30 giây</option><option value="60">Mỗi 60 giây</option><option value="300">Mỗi 5 phút</option>
+      </select></label>
+      <label>Bài nhạc<select id="songSel"></select></label>
+      <label>Hiệu ứng<select id="fxSel"></select></label>
+    </div>
+    <div class="row">
+      <button class="btn main" id="play"><svg viewBox="0 0 24 24" id="playIco"><path d="M7 4l13 8-13 8z"/></svg><span id="playTxt">Phát nhạc</span></button>
+      <button class="btn" id="engBtn">Chữ khắc</button>
+      <button class="btn" id="resetBtn">Góc đầu</button>
+    </div>
+  </div>
+</div>
+<div id="err"><p>Máy này chưa mở được đồ họa 3D (WebGL). Thử mở bằng Chrome hoặc Safari bản mới nhé.</p></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const TAU = Math.PI * 2;
+const store = { get(k, d){ try { const v = localStorage.getItem('hnmm-' + k); return v === null ? d : v; } catch(e){ return d; } }, set(k, v){ try { localStorage.setItem('hnmm-' + k, v); } catch(e){} } };
+
+/* ---------- Hai khung vẽ: nửa trên (vật) và nửa dưới (bộ phát nhạc) ---------- */
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
+} catch(e){ $('err').style.display = 'grid'; throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.outputEncoding = THREE.sRGBEncoding;
+$('botv').prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = .08; controls.enablePan = false;
+controls.maxPolarAngle = Math.PI * .49;
+function resetView(){
+  const bw = $('botv'), asp = bw.clientWidth / Math.max(1, bw.clientHeight);
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+  const dir = new THREE.Vector3(.36, .3, .88).normalize();
+  const d = Math.max((Math.hypot(BW, BD)/2 + .3)/(t*asp), (BH/2 + .4)/t*1.02);   // cả hộp pha lê nằm gọn trong khung
+  controls.target.set(0, BH*.47, 0);
+  camera.position.copy(controls.target).addScaledVector(dir, d);
+  controls.minDistance = d*.55; controls.maxDistance = d*2.2;
+  controls.update();
+}
+function resize(){
+  const b = $('botv');
+  renderer.setSize(b.clientWidth, b.clientHeight, false); camera.aspect = b.clientWidth/Math.max(1, b.clientHeight); camera.updateProjectionMatrix();
+}
+addEventListener('resize', () => { resize(); resetView(); });
+
+scene.add(new THREE.HemisphereLight(0xcfefff, 0x1a2a30, .85));
+const key = new THREE.DirectionalLight(0xffffff, 1.1); key.position.set(6, 12, 8); scene.add(key);
+const orbit = new THREE.PointLight(0xffd6ec, 1.1, 24); orbit.position.set(7, 5, 0); scene.add(orbit);
+{ const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene();
+  es.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.MeshBasicMaterial({color:0x14343f, side:THREE.BackSide})));
+  [[0xffffff,0,30,22,16,7],[0xffc2dc,-32,10,6,10,20],[0xbfe8ff,32,12,-6,10,20],[0xffe9b0,0,42,0,30,30],[0xffffff,-12,6,-30,18,8],[0xd9c8ff,14,4,30,14,8]].forEach(([col,x,y,z,w,h]) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({color:col, side:THREE.DoubleSide})); m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m); });
+  scene.environment = pm.fromScene(es, .03).texture; pm.dispose(); }
+const rim = new THREE.DirectionalLight(0xffb6d5, .7); rim.position.set(-8, 5, -6); scene.add(rim);
+const warm = new THREE.PointLight(0xffe2b0, .8, 20); warm.position.set(0, 4, 2); scene.add(warm);
+
+/* ---------- Bộ phận & vật liệu ---------- */
+const parts = {}; const pickables = [];
+function part(id, name, desc){ return parts[id] = {id, name, desc, mats:[], lines:[]}; }
+function glass(p, color, opacity, extra={}){
+  const m = new THREE.MeshPhysicalMaterial(Object.assign({color, transparent:true, opacity, roughness:.12, metalness:(p.id==='box'||p.id==='text')?.15:.5, clearcoat:1, clearcoatRoughness:.1, side:THREE.DoubleSide, emissive:(p.id==='box'||p.id==='text')?0x000000:0x2c1d03}, extra));
+  if(p.id!=='box'&&p.id!=='text') opacity=Math.min(.95,opacity*1.35+.1), m.opacity=opacity; m.userData.base = opacity; p.mats.push(m); return m;
+}
+function add(p, geo, mat, parent, edges=true){
+  const mesh = new THREE.Mesh(geo, mat); mesh.userData.part = p.id; pickables.push(mesh); parent.add(mesh);
+  if(edges){
+    const lc = p.id==='box' ? 0xdff6ff : 0xffe9a8; const lm = new THREE.LineBasicMaterial({color:lc, transparent:true, opacity:.5}); lm.userData.base = .5; lm.userData.c = lc;
+    const l = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), lm); l.raycast = () => {}; mesh.add(l); p.lines.push(lm);
+  }
+  return mesh;
+}
+
+part('cyl','Trục gai','Ống trụ cắm nhiều gai nhỏ xếp theo bản nhạc. Khi trục quay, mỗi gai bật vào một răng lược đúng lúc để tạo ra một nốt. Vị trí gai dọc theo trục cho biết nốt nào, vị trí quanh vòng tròn cho biết lúc nào. Một vòng quay là trọn một đoạn nhạc.');
+part('comb','Lược kim loại','Một tấm thép được cắt thành 20 răng, mỗi răng là một nốt. Răng nặng hơn (có cục chì nhỏ bên dưới) kêu trầm, răng nhẹ kêu cao. Gai trên trục nhấc răng lên rồi thả ra, răng rung và ngân thành tiếng.');
+part('cgear','Bánh răng trục gai','Gắn liền với trục gai. Nó nhận lực từ hộp dây cót ở phía trước rồi truyền tiếp lên bộ bánh răng điều tốc, nhờ vậy trục gai quay đều.');
+part('barrel','Hộp dây cót (lò xo)','Bên trong là dây cót cuộn tròn. Lên dây là cuộn chặt nó lại. Khi nhả, dây cót nới ra từ từ, làm hộp và bánh răng lớn của nó quay, kéo cả bộ máy chạy.');
+part('train','Bánh răng nhân tốc','Hai cặp bánh răng nhỏ nối tiếp nhau, làm tốc độ tăng lên khoảng 7 lần để quay cánh quạt điều tốc.');
+part('fan','Cánh quạt điều tốc','Quay rất nhanh và bị không khí cản lại, giống một cái phanh gió. Nhờ nó, nhạc không chạy vội lúc dây cót còn căng.');
+part('crank','Tay quay lên dây','Vặn tay quay để cuộn dây cót. Một bánh cóc bên trong giữ cho dây không bung ngược. Khi bạn bấm phát, tay quay sẽ vặn một vòng như đang lên dây.');
+part('frame','Khung đỡ','Các trụ trong suốt giữ trục gai và trục bánh răng đúng vị trí để các bánh răng ăn khớp với nhau.');
+part('text','Chữ khắc','Lời chúc khắc quanh chân đế, đủ cả 4 phía nên xoay 360° chỗ nào cũng đọc được. Bấm Chữ khắc để đổi lời chúc.');
+part('box','Đế pha lê','Đế trong suốt, bo tròn mọi góc để nhìn xuyên vào bộ máy nhạc bên trong. Nhạc phát ra từ đế rồi lan lên cả khối cảnh phía trên.');
+
+const rose = 0xf2c15a, ice = 0xe6b84a, gold = 0xffcf5c, mint = 0xf0c866; // tất cả bộ máy: vàng ánh kim
+
+const PLH = .8, WH = 4.8, Hb = 2.85, GAP = -.2, OBJ_H = 10.4, FL = .42, SLAB = .4;
+let userBoxChange = false;
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64,64,4,64,64,64); gr.addColorStop(0,'rgba(255,190,225,.75)'); gr.addColorStop(.5,'rgba(190,225,255,.25)'); gr.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0,0,128,128); return new THREE.CanvasTexture(c); })();
+const glowMesh = new THREE.Mesh(new THREE.PlaneGeometry(10, 10).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({map:glowTex, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, opacity:.8}));
+glowMesh.position.y = SLAB + .03; glowMesh.scale.setScalar(.8); glowMesh.renderOrder = 1; scene.add(glowMesh);
+const spark = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32,32,0,32,32,32); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.15,'rgba(255,255,255,.8)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0,0,64,64); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(32,2); g.lineTo(32,62); g.moveTo(2,32); g.lineTo(62,32); g.stroke(); return new THREE.CanvasTexture(c); })();
+const machine = new THREE.Group(); machine.position.set(-.7, 0, -.2); scene.add(machine);
+const plate = add(parts.frame, new THREE.BoxGeometry(5.6, .06, 5.4), glass(parts.frame, ice, .25), machine, true); plate.position.set(.8, PLH+.03, .6);
+
+/* Trục gai */
+const CY = 2.6, CR = .55, CL = 3.2;
+let BPM = 84, BPS = BPM/60, LOOP = 24, BASE = 0;
+const TOOTH = 20, toothX = i => -1.43 + i*.15;
+const LULLABY = [ // [nhịp, răng] — giai điệu ru tự soạn, 8 ô nhịp 3/4
+ [0,9],[1,11],[2,12],[3,11],[4.5,9],[5,7],[6,10],[7,12],[8,14],[9,13],[10,12],[11,11],
+ [12,9],[13,12],[14,14],[15,12],[16,11],[17,10],[18,8],[19,11],[20,8],[21,7],[22,9],[23,11],
+ [0,0],[1.5,4],[3,0],[4.5,4],[6,3],[7.5,7],[9,4],[10.5,8],[12,5],[13.5,9],[15,3],[16.5,7],[18,4],[19.5,8],[21,0],[22.5,4]];
+let NOTES = LULLABY;
+/* Bài nhạc: dãy [bậc âm Đô trưởng (0 = Đô5), độ dài theo phách]; null = nghỉ */
+function mkSong(name, bpm, seq, bar, off){
+  let t = 0; const mel = [];
+  const mn = Math.min(...seq.filter(x => x[0] !== null).map(x => x[0])), sh = mn < 0 ? Math.ceil(-mn/7)*7 : 0;
+  for(const [d, l] of seq){ if(d !== null) mel.push([t, d + sh, l]); t += l; }
+  const CH = [[0,2,4],[3,5,0],[4,6,1]], ROOT = [0,3,4], bass = []; let prev = 0;
+  for(let st = off; st < t - .01; st += bar){
+    const sc = [0,0,0];
+    for(const [b, d, l] of mel) if(b >= st - .01 && b < st + bar - .01) CH.forEach((c, k) => { if(c.includes(((d % 7) + 7) % 7)) sc[k] += l; });
+    let k = sc.indexOf(Math.max(...sc)); if(Math.max(...sc) === 0) k = prev; prev = k;
+    const r = ROOT[k] - 7, pat = [r, r + 4, r + 2, r + 4], step = bar === 6 ? 1.5 : 1, n = Math.round(bar/step);
+    for(let j = 0; j < n; j++) bass.push([st + j*step, pat[j % 4], .6]);
+  }
+  const all = mel.map(([b, d]) => [b, d, 1]).concat(bass), lo = Math.min(...all.map(x => x[1]));
+  return {name, bpm, loop:Math.ceil(t + 1), base:lo, notes:all.map(([b, d, v]) => [b, d - lo, v])};
+}
+const SONGS = [
+  {name:'Bài ru Mộng Mơ (nhạc mẫu)', bpm:84, loop:24, base:0, notes:LULLABY},
+  mkSong('Happy Birthday', 112, [[-3,.75],[-3,.25],[-2,1],[-3,1],[0,1],[-1,3],  [-3,.75],[-3,.25],[-2,1],[-3,1],[1,1],[0,3],  [-3,.75],[-3,.25],[4,1],[2,1],[0,1],[-1,1],[-2,2],  [3,.75],[3,.25],[2,1],[0,1],[1,1],[0,3]], 3, 1),
+  mkSong('We Wish You a Merry Christmas', 132, [[-3,1],[0,1],[0,.5],[1,.5],[0,.5],[-1,.5],[-2,1],[-2,1],[-2,1],[1,1],[1,.5],[2,.5],[1,.5],[0,.5],[-1,1],[-3,1],[-3,1],[2,1],[2,.5],[3,.5],[2,.5],[1,.5],[0,1],[-2,1],[-3,.5],[-3,.5],[-2,1],[1,1],[-1,1],[0,3]], 3, 1),
+  mkSong('Jingle Bells', 124, [[2,1],[2,1],[2,2],[2,1],[2,1],[2,2],[2,1],[4,1],[0,1.5],[1,.5],[2,4],[3,1],[3,1],[3,1.5],[3,.5],[3,1],[2,1],[2,1],[2,.5],[2,.5],[2,1],[1,1],[1,1],[2,1],[1,2],[4,2],
+    [2,1],[2,1],[2,2],[2,1],[2,1],[2,2],[2,1],[4,1],[0,1.5],[1,.5],[2,4],[3,1],[3,1],[3,1.5],[3,.5],[3,1],[2,1],[2,1],[2,.5],[2,.5],[4,1],[4,1],[3,1],[1,1],[0,4]], 4, 0),
+  mkSong('Silent Night', 104, [[4,1.5],[5,.5],[4,1],[2,3],[4,1.5],[5,.5],[4,1],[2,3],[8,2],[8,1],[6,3],[7,2],[7,1],[4,3],[5,2],[5,1],[7,1.5],[6,.5],[5,1],[4,1.5],[5,.5],[4,1],[2,3],[5,2],[5,1],[7,1.5],[6,.5],[5,1],[4,1.5],[5,.5],[4,1],[2,3],[8,2],[8,1],[10,1.5],[8,.5],[6,1],[7,3],[9,3],[7,1],[4,1],[2,1],[4,1.5],[3,.5],[1,1],[0,3]], 6, 0),
+  mkSong("The First Noel", 100, [[2,0.5],[1,0.5],[0,1.5],[1,0.5],[2,0.5],[3,0.5],[4,2],[5,0.5],[6,0.5],[7,1],[6,1],[5,1],[4,2],[5,0.5],[6,0.5],[7,1],[6,1],[5,1],[4,1],[5,1],[6,1],[7,1],[4,1],[3,1],[2,2],[2,0.5],[1,0.5],[0,1.5],[1,0.5],[2,0.5],[3,0.5],[4,2],[5,0.5],[6,0.5],[7,1],[6,1],[5,1],[4,2],[5,0.5],[6,0.5],[7,1],[6,1],[5,1],[4,1],[5,1],[6,1],[7,1],[4,1],[3,1],[2,2],[2,0.5],[1,0.5],[0,1.5],[1,0.5],[2,0.5],[3,0.5],[4,2],[7,0.5],[6,0.5],[5,2],[5,1],[4,2],[4,1],[7,1],[6,1],[5,1],[4,1],[5,1],[6,1],[7,1],[4,1],[3,1],[2,3]], 3, 1),
+  mkSong("Hark! The Herald Angels Sing", 104, [[-3,1],[0,1],[0,1.5],[-1,0.5],[0,1],[2,1],[2,1],[1,1],[4,1],[4,1],[4,1.5],[3,0.5],[2,1],[1,1],[2,2],[-3,1],[0,1],[0,1.5],[-1,0.5],[0,1],[2,1],[2,1],[1,1],[4,1],[1,1],[1,1.5],[-1,0.5],[-1,1],[-2,1],[-3,2],[4,1],[4,1],[4,1],[0,1],[3,1],[2,1],[2,1],[1,1],[4,1],[4,1],[4,1],[0,1],[3,1],[2,1],[2,1],[1,1],[5,1],[5,1],[5,1],[4,1],[3,1],[2,1],[3,2],[1,1],[2,0.5],[3,0.5],[4,1.5],[0,0.5],[0,1],[1,1],[2,2],[5,1.5],[5,0.5],[5,1],[4,1],[3,1],[2,1],[3,2],[1,1],[2,0.5],[3,0.5],[4,1.5],[0,0.5],[0,1],[1,1],[0,2]], 4, 0),
+  mkSong("Joy to the World", 104, [[7,1],[6,0.75],[5,0.25],[4,1.5],[3,0.5],[2,1],[1,1],[0,1.5],[4,0.5],[5,1.5],[5,0.5],[6,1.5],[6,0.5],[7,1.5],[7,0.5],[7,0.5],[6,0.5],[5,0.5],[4,0.5],[4,0.75],[3,0.25],[2,0.5],[7,0.5],[7,0.5],[6,0.5],[5,0.5],[4,0.5],[4,0.75],[3,0.25],[2,0.5],[2,0.5],[2,0.5],[2,0.5],[2,0.5],[2,0.25],[3,0.25],[4,1.5],[3,0.25],[2,0.25],[1,0.5],[1,0.5],[1,0.5],[1,0.25],[2,0.25],[3,1.5],[2,0.25],[1,0.25],[0,0.5],[7,1],[5,0.5],[4,0.75],[3,0.25],[2,0.5],[3,0.5],[2,1],[1,1],[0,2]], 2, 0),
+  mkSong("O Christmas Tree (O Tannenbaum)", 96, [[-3,1],[0,0.75],[0,0.25],[0,1],[1,1],[2,0.75],[2,0.25],[2,1.5],[2,0.5],[1,0.5],[2,0.5],[3,1],[-1,1],[1,1],[0,1],[-3,1],[0,0.75],[0,0.25],[0,1],[1,1],[2,0.75],[2,0.25],[2,1.5],[2,0.5],[1,0.5],[2,0.5],[3,1],[-1,1],[1,1],[0,1],[4,1],[4,0.5],[2,0.5],[5,1.5],[4,0.5],[4,0.5],[3,0.5],[3,1.5],[3,0.5],[3,0.5],[1,0.5],[4,1.5],[3,0.5],[3,0.5],[2,0.5],[2,1],[-3,1],[0,0.75],[0,0.25],[0,1],[1,1],[2,0.75],[2,0.25],[2,1.5],[2,0.5],[1,0.5],[2,0.5],[3,1],[-1,1],[1,1],[0,2]], 3, 1),
+  mkSong("Angels We Have Heard on High", 120, [[2,1],[2,1],[2,1],[4,1],[4,1.5],[3,0.5],[2,2],[2,1],[1,1],[2,1],[4,1],[2,1.5],[1,0.5],[0,2],[2,1],[2,1],[2,1],[4,1],[4,1.5],[3,0.5],[2,2],[2,1],[1,1],[2,1],[4,1],[2,1.5],[1,0.5],[0,2],[4,2],[5,0.5],[4,0.5],[3,0.5],[2,0.5],[3,2],[4,0.5],[3,0.5],[2,0.5],[1,0.5],[2,2],[3,0.5],[2,0.5],[1,0.5],[0,0.5],[1,1.5],[-3,0.5],[-3,2],[0,1],[1,1],[2,1],[3,1],[2,2],[1,1],[null,1],[4,2],[5,0.5],[4,0.5],[3,0.5],[2,0.5],[3,2],[4,0.5],[3,0.5],[2,0.5],[1,0.5],[2,2],[3,0.5],[2,0.5],[1,0.5],[0,0.5],[1,1.5],[-3,0.5],[-3,2],[0,1],[1,1],[2,1],[3,1],[2,2],[1,2],[0,4]], 4, 0)
+];
+let curSong = 0;
+const cyl = new THREE.Group(); cyl.position.set(0, CY, 0); machine.add(cyl);
+const cylMat = glass(parts.cyl, ice, .42);
+add(parts.cyl, new THREE.CylinderGeometry(CR, CR, CL, 48).rotateZ(Math.PI/2), cylMat, cyl);
+add(parts.cyl, new THREE.CylinderGeometry(.06, .06, 4.1, 12).rotateZ(Math.PI/2), glass(parts.cyl, ice, .6), cyl, false).position.x = .2;
+const pinMat = glass(parts.cyl, 0xfff0b8, .95, {emissive:0x5a3c08});
+const pinGeo = new THREE.CylinderGeometry(.026, .026, .16, 6);
+const pinMeshes = [];
+function buildPins(){
+  for(const m of pinMeshes){ cyl.remove(m); const k = pickables.indexOf(m); if(k >= 0) pickables.splice(k, 1); }
+  pinMeshes.length = 0;
+  for(const [b, i] of NOTES){
+    const a = -Math.PI/2 - TAU*b/LOOP, p = add(parts.cyl, pinGeo, pinMat, cyl, false);
+    p.position.set(toothX(i), (CR+.05)*Math.cos(a), (CR+.05)*Math.sin(a)); p.rotation.x = a; pinMeshes.push(p);
+  }
+}
+buildPins();
+
+/* Lược */
+const combZ = -1.8, tipZ = -(CR+.03);
+const combBase = add(parts.comb, new THREE.BoxGeometry(3.2, CY-PLH, .6), glass(parts.comb, mint, .3), machine);
+combBase.position.set(0, PLH+(CY-PLH)/2 - .03, combZ-.3);
+const toothMat = glass(parts.comb, 0xffe08a, .8);
+const teeth = [];
+for(let i=0;i<TOOTH;i++){
+  const g = new THREE.Group(); g.position.set(toothX(i), CY, combZ); machine.add(g);
+  const len = combZ*-1 + tipZ;
+  add(parts.comb, new THREE.BoxGeometry(.118, .05, len).translate(0, 0, len/2), toothMat, g);
+  if(i < 5){ add(parts.comb, new THREE.BoxGeometry(.1, .12 - i*.02, .35).translate(0, -.08, .4), glass(parts.comb, gold, .6), g, false); }
+  teeth.push({g, t:-9});
+}
+
+/* Bánh răng */
+function gearGeo(N, m, th){
+  const rp = m*N/2, ra = rp + m, rr = rp - 1.25*m, p = TAU/N, s = new THREE.Shape();
+  for(let k=0;k<N;k++){
+    const a = k*p, pts = [[rr,a],[rr,a+.12*p],[ra,a+.3*p],[ra,a+.5*p],[rr,a+.68*p]];
+    pts.forEach(([r,t],j) => (k===0&&j===0) ? s.moveTo(r*Math.cos(t), r*Math.sin(t)) : s.lineTo(r*Math.cos(t), r*Math.sin(t)));
+  }
+  const hole = new THREE.Path(); hole.absarc(0,0,Math.min(.07, rr*.3),0,TAU,true); s.holes.push(hole);
+  if(rp > .7) for(let k=0;k<5;k++){ const h = new THREE.Path(), a = k*TAU/5; h.absarc(Math.cos(a)*rp*.55, Math.sin(a)*rp*.55, rp*.2, 0, TAU, true); s.holes.push(h); }
+  return new THREE.ExtrudeGeometry(s, {depth:th, bevelEnabled:false, curveSegments:10}).translate(0,0,-th/2);
+}
+function gear(p, N, x, y, z, color, th=.12){
+  const holder = new THREE.Group(); holder.position.set(x, y, z); holder.rotation.y = Math.PI/2; machine.add(holder);
+  const spin = new THREE.Group(); holder.add(spin);
+  add(p, gearGeo(N, .08, th), glass(p, color, .55), spin);
+  return {N, y, z, spin, off:0};
+}
+function mesh(A, B){ // tính góc lệch để răng của B lọt đúng khe của A
+  const ratio = A.N/B.N, beta = Math.atan2(B.y-A.y, -(B.z-A.z)), pA = TAU/A.N, pB = TAU/B.N;
+  const e = (((A.off + .4*pA - beta) % pA) + pA) % pA;
+  B.off = beta + Math.PI - .9*pB - ratio*e;
+}
+const G1 = gear(parts.cgear, 24, 1.75, CY, 0, gold);
+const BZ = Math.sqrt(2.24**2 - .35**2), BY = CY - .35;
+const G0 = gear(parts.barrel, 32, 1.75, BY, BZ, rose);
+const P1 = gear(parts.train, 10, 1.75, CY+1.36, 0, gold);
+const G2 = gear(parts.train, 24, 2.4, CY+1.36, 0, gold, .1);
+const P2 = gear(parts.train, 8, 2.4, CY+1.36, 1.28, gold, .1);
+mesh(G1, G0); mesh(G1, P1); G2.off = 0; mesh(G2, P2);
+
+/* Hộp dây cót + dây cót xoắn */
+const barrelSpin = new THREE.Group(); barrelSpin.position.set(2.52, BY, BZ); machine.add(barrelSpin);
+add(parts.barrel, new THREE.CylinderGeometry(1.15, 1.15, 1.3, 40).rotateZ(Math.PI/2), glass(parts.barrel, rose, .22), barrelSpin);
+const spiralPts = []; for(let t=0;t<=1;t+=.004){ const a = t*TAU*6, r = .16 + t*.9; spiralPts.push(new THREE.Vector3(0, r*Math.cos(a), r*Math.sin(a))); }
+add(parts.barrel, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spiralPts), 400, .022, 5), glass(parts.barrel, 0xffe08a, .9, {emissive:0x40300a}), barrelSpin, false);
+
+/* Tay quay (xuyên qua vách phải) */
+const crank = new THREE.Group(); crank.position.set(0, BY, BZ); machine.add(crank);
+const crankMat = glass(parts.crank, gold, .7, {metalness:.4});
+add(parts.crank, new THREE.CylinderGeometry(.08, .08, 2.6, 12).rotateZ(Math.PI/2).translate(3.3, 0, 0), crankMat, crank, false);
+const wing = new THREE.Shape(); wing.moveTo(0,-.12); wing.absarc(0,.62,.34,-.35*Math.PI,1.35*Math.PI,false); wing.lineTo(0,-.12);
+for(const s of [1,-1]){ const w = add(parts.crank, new THREE.ExtrudeGeometry(wing,{depth:.1,bevelEnabled:true,bevelSize:.03,bevelThickness:.03,bevelSegments:2}), crankMat, crank); w.rotation.y = Math.PI/2; w.position.x = 4.62; w.rotation.x = s>0 ? 0 : Math.PI; }
+
+/* Cánh quạt điều tốc */
+const fan = new THREE.Group(); fan.position.set(3.05, CY+1.36, 1.28); machine.add(fan);
+const fanMat = glass(parts.fan, mint, .55);
+add(parts.fan, new THREE.CylinderGeometry(.06, .06, 1, 10).rotateZ(Math.PI/2).translate(-.35, 0, 0), fanMat, fan, false);
+for(const s of [1,-1]) add(parts.fan, new THREE.BoxGeometry(.32, .5, .03).translate(0, s*.34, 0), fanMat, fan);
+
+/* Khung đỡ */
+const frameMat = glass(parts.frame, ice, .3);
+for(const x of [-1.9, 2.05]) add(parts.frame, new THREE.BoxGeometry(.14, CY-PLH, .4).translate(x, PLH+(CY-PLH)/2, 0), frameMat, machine);
+add(parts.frame, new THREE.BoxGeometry(.12, CY+1.36-PLH, .4).translate(2.85, PLH+(CY+1.36-PLH)/2, 0), frameMat, machine);
+add(parts.frame, new THREE.BoxGeometry(.1, .16, 1.5).translate(2.85, CY+1.36, .62), frameMat, machine);
+add(parts.frame, new THREE.CylinderGeometry(.04,.04,1.3,8).rotateZ(Math.PI/2).translate(2.2, CY+1.36, 0), frameMat, machine, false);
+add(parts.frame, new THREE.BoxGeometry(.1, BY-PLH, .4).translate(1.6, PLH+(BY-PLH)/2, BZ), frameMat, machine);
+
+/* ---------- Đế pha lê bo tròn + bộ máy bên trong ---------- */
+let BW = 5.8, BD = 4.4; let fresRef = null;
+{ machine.scale.setScalar(.5); machine.position.set(0, 0, 0); machine.updateMatrixWorld(true); const s = new THREE.Box3().setFromObject(machine).getSize(new THREE.Vector3()); BW = s.x + .5; BD = s.z + .5; machine.scale.setScalar(1); }
+const baseMat = glass(parts.box, 0xdcefff, .13, {depthWrite:false, roughness:.6, metalness:0, clearcoat:0, reflectivity:.1, envMapIntensity:.15});
+{
+  const bev = .06, rr = .28, w = BW - 2*bev, d = BD - 2*bev, x0 = -w/2, y0 = -d/2, sh = new THREE.Shape();
+  sh.moveTo(x0+rr, y0); sh.lineTo(x0+w-rr, y0); sh.absarc(x0+w-rr, y0+rr, rr, -Math.PI/2, 0, false);
+  sh.lineTo(x0+w, y0+d-rr); sh.absarc(x0+w-rr, y0+d-rr, rr, 0, Math.PI/2, false);
+  sh.lineTo(x0+rr, y0+d); sh.absarc(x0+rr, y0+d-rr, rr, Math.PI/2, Math.PI, false);
+  sh.lineTo(x0, y0+rr); sh.absarc(x0+rr, y0+rr, rr, Math.PI, 1.5*Math.PI, false);
+  const geo = new THREE.ExtrudeGeometry(sh, {depth: SLAB - 2*bev, bevelEnabled:true, bevelThickness:bev, bevelSize:bev, bevelSegments:10, curveSegments:24});
+  geo.rotateX(-Math.PI/2); geo.translate(0, bev, 0);
+  const fres = new THREE.ShaderMaterial({transparent:true, depthWrite:false, side:THREE.DoubleSide, uniforms:{uT:{value:0}},
+    vertexShader:'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vN = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.); vV = -mv.xyz; vP = position; gl_Position = projectionMatrix*mv; }',
+    fragmentShader:'uniform float uT; varying vec3 vN; varying vec3 vV; varying vec3 vP; vec3 hsv(float h){ return clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); } void main(){ float d = abs(dot(normalize(vN), normalize(vV))); float f = pow(1. - d, 2.2); float h = fract(f*1.3 + vP.x*.08 + vP.y*.12 + uT*.04); vec3 rb = mix(vec3(1.), hsv(h), .75); vec3 c = mix(vec3(.74,.88,1.), rb, .35 + .65*f); float sp = pow(max(0., sin((vP.x*1.7 + vP.y*2.3 + uT*.25))), 14.)*.18*f; gl_FragColor = vec4(c + sp, .05 + .6*f + sp); }'});
+  fresRef = fres;
+  const base = add(parts.box, geo, fres, scene, false); base.renderOrder = 5;
+  machine.position.set(0, 0, 0); machine.scale.setScalar(1); machine.updateMatrixWorld(true);
+  machine.scale.setScalar(.5); machine.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(machine), c = bb.getCenter(new THREE.Vector3());
+  machine.position.set(-c.x, SLAB + .02 - bb.min.y, -c.z);
+}
+
+/* ---------- Hộp pha lê chữ nhật bao cả bộ máy và vật; vật đứng sát bộ máy ---------- */
+const MTOP = new THREE.Box3().setFromObject(machine).max.y;       // đỉnh bộ máy
+const FISH_MAX_H = BW*.72, FISH_MAX_W = BW*.9;
+const BH = MTOP + FISH_MAX_H + .3, BHF = BH - SLAB - .1, FLT = SLAB + .05;   // BH: cao hộp; BHF: cao khoảng trống để rơi hiệu ứng
+let fresBox;
+{
+  fresBox = fresRef.clone(); fresBox.uniforms = {uT:{value:0}}; fresBox.side = THREE.DoubleSide;
+  fresBox.fragmentShader = fresBox.fragmentShader.replace('gl_FragColor = vec4(c + sp, .05 + .6*f + sp);', 'gl_FragColor = vec4(mix(vec3(.8,.92,1.), c, .5) + sp*.5, (.03 + .34*f + sp*.5));'); fresBox.needsUpdate = true;
+  const g = new THREE.BoxGeometry(BW - .06, BH - SLAB, BD - .06).translate(0, SLAB + (BH - SLAB)/2, 0);
+  const bx = new THREE.Mesh(g, fresBox); bx.renderOrder = 8; bx.raycast = () => {}; scene.add(bx);
+  const eg = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({color:0xdff6ff, transparent:true, opacity:.55}));
+  eg.renderOrder = 9; eg.raycast = () => {}; scene.add(eg);
+}
+/* ---------- Vật pha lê ---------- */
+const FALLBACK = [{file:'ca-heo.webp', name:'Cá heo pha lê'}, {file:'ca-voi.webp', name:'Cá voi lưng gù'}, {file:'ca-map.webp', name:'Cá mập pha lê'}];
+let OBJS = [], curObj = -1, objT0 = performance.now(), timerSec = +store.get('timer', '30');
+const texCache = {}, texLoader = new THREE.TextureLoader();
+function objTex(i){
+  const f = OBJS[i].file;
+  if(!texCache[f]) texCache[f] = new Promise(res => texLoader.load('vat/' + encodeURIComponent(f), t => { t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; res(t); }, undefined, () => res(null)));
+  return texCache[f];
+}
+const objSpr = [0, 1].map(() => { const m = new THREE.SpriteMaterial({transparent:true, depthWrite:false, opacity:0}); const s = new THREE.Sprite(m); s.center.set(.5, 0); s.renderOrder = 5; s.visible = false; scene.add(s); return s; });
+let front = 0, fade = 1;
+function fitObj(){
+  for(const s of objSpr){ const t = s.material.map; if(!t || !t.image) continue;
+    const ar = t.image.width/t.image.height, mh = FISH_MAX_H, mw = FISH_MAX_W;
+    let h = mh, w = h*ar; if(w > mw){ w = mw; h = w/ar; } s.scale.set(w, h, 1); }
+}
+function showObj(i, save = true){
+  if(i === curObj || !OBJS[i]) return; curObj = i; objT0 = performance.now();
+  $('objSel').value = String(i);
+  if(save) store.set('obj', OBJS[i].file);
+  objTex(i).then(t => { if(curObj !== i || !t) return;
+    front = 1 - front; const s = objSpr[front]; s.material.map = t; s.material.needsUpdate = true; s.visible = true; fade = 0; fitObj(); });
+  [i + 1, i - 1].forEach(k => { if(OBJS[(k + OBJS.length) % OBJS.length]) objTex((k + OBJS.length) % OBJS.length); }); // tải trước vật kế bên
+}
+function randomObj(){ if(OBJS.length < 2) return showObj(0); let k; do { k = Math.floor(Math.random()*OBJS.length); } while(k === curObj); showObj(k); }
+function initObjs(list){
+  OBJS = list.filter(o => o && o.file).map(o => ({file:o.file, name:o.name || o.file.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ')}));
+  if(!OBJS.length) OBJS = FALLBACK.slice();
+  $('objSel').innerHTML = '<option value="rand">🎲 Ngẫu nhiên</option>' + OBJS.map((o, i) => `<option value="${i}">${o.name.replace(/</g, '&lt;')}</option>`).join('');
+  const saved = store.get('obj', ''), k = OBJS.findIndex(o => o.file === saved);
+  if(k >= 0) showObj(k, false); else randomObj();
+}
+fetch('vat/danh-sach.json', {cache:'no-cache'}).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(initObjs).catch(() => initObjs(FALLBACK));
+$('objSel').onchange = e => { const v = e.target.value; if(v === 'rand') randomObj(); else showObj(+v); };
+$('timerSel').value = String(timerSec); if($('timerSel').value !== String(timerSec)){ timerSec = 30; $('timerSel').value = '30'; }
+$('timerSel').onchange = e => { timerSec = +e.target.value; objT0 = performance.now(); store.set('timer', String(timerSec)); };
+
+/* ---------- Chữ khắc nổi giữa đế và khối cảnh ---------- */
+const DEFAULT_TEXT = 'Chúc con ngủ ngon, mơ thật đẹp';
+const textCanvases = [], textMeshes = [];
+function buildText(){
+  parts.text.mats.length = 0;
+  for(let k = 0; k < 4; k++){
+    const al = k*Math.PI/2, c = document.createElement('canvas'); c.width = 2048; c.height = 176; const side = k % 2 === 1;
+    const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+    const m = new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false}); m.userData.base = 1; parts.text.mats.push(m);
+    const pw = side ? BD - .3 : BW - .3;
+    const pl = add(parts.text, new THREE.PlaneGeometry(pw, pw*176/2048), m, scene, false);
+    const R = (side ? BW : BD)/2 + .02; pl.position.set(Math.sin(al)*R, SLAB/2, Math.cos(al)*R); pl.rotation.y = al; pl.renderOrder = 6;
+    textMeshes.push(pl); textCanvases.push({c, tex});
+  }
+}
+function engrave(str){
+  for(const {c, tex} of textCanvases){
+    const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
+    let size = 150; g.font = `600 ${size}px "Dancing Script", cursive`;
+    const w = g.measureText(str).width; if(w > 1850){ size = Math.floor(size*1850/w); g.font = `600 ${size}px "Dancing Script", cursive`; }
+    g.textAlign = 'center'; g.textBaseline = 'middle'; const cx = c.width/2, cy = c.height/2 + 8;
+    g.fillStyle = 'rgba(0,30,45,.5)'; g.fillText(str, cx-2.5, cy-3.5);
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText(str, cx+2, cy+3);
+    g.fillStyle = 'rgba(215,236,250,.5)'; g.fillText(str, cx, cy);
+    tex.needsUpdate = true;
+  }
+}
+let engraved = DEFAULT_TEXT;
+try { engraved = localStorage.getItem('hnmm-text') || DEFAULT_TEXT; } catch(e){}
+buildText(); engrave(engraved);
+document.fonts && document.fonts.load('600 80px "Dancing Script"').then(() => engrave(engraved));
+const poolTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const gr = g.createRadialGradient(128,128,10,128,128,128); gr.addColorStop(0,'rgba(190,225,255,.55)'); gr.addColorStop(.45,'rgba(120,180,220,.2)'); gr.addColorStop(1,'rgba(120,180,220,0)'); g.fillStyle = gr; g.fillRect(0,0,256,256); return new THREE.CanvasTexture(c); })();
+const pool = new THREE.Mesh(new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({map:poolTex, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, opacity:.8})); pool.position.y = -.03; pool.scale.setScalar(BW/15*1.3); glowMesh.scale.set(BW/10, 1, BD/10); pool.renderOrder = 0; scene.add(pool);
+const shTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64,64,0,64,64,64); gr.addColorStop(0,'rgba(0,10,18,.65)'); gr.addColorStop(1,'rgba(0,10,18,0)'); g.fillStyle = gr; g.fillRect(0,0,128,128); return new THREE.CanvasTexture(c); })();
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(8, 6.2).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({map:shTex, transparent:true, depthWrite:false})); shadow.position.y = -.01; shadow.scale.set(BW/8*1.1, 1, BD/6.2*1.1); shadow.renderOrder = 1; scene.add(shadow);
+const ringTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const gr = g.createRadialGradient(128,128,70,128,128,126); gr.addColorStop(0,'rgba(255,210,235,0)'); gr.addColorStop(.55,'rgba(255,220,240,.9)'); gr.addColorStop(.7,'rgba(200,225,255,.45)'); gr.addColorStop(1,'rgba(200,225,255,0)'); g.fillStyle = gr; g.fillRect(0,0,256,256); return new THREE.CanvasTexture(c); })();
+const ring = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.6).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({map:ringTex, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, opacity:.85}));
+ring.position.y = SLAB + .03; ring.scale.set(BW/5.6*.9, 1, BD/5.6*.9); ring.renderOrder = 3; scene.add(ring);
+let pulse = .25;
+function updateEnergy(dt, now){
+  let lh = 0; for(const th of teeth) if(th.t > lh) lh = th.t;
+  const target = playing ? .45 + .55*Math.exp(-(now - lh)/260) : .22; pulse += (target - pulse)*Math.min(1, dt*10);
+  if(fresRef) fresRef.uniforms.uT.value = now*.001; if(fresBox) fresBox.uniforms.uT.value = now*.001;
+  ring.material.opacity = .15 + .5*pulse; glowMesh.material.opacity = .35 + .6*pulse;
+}
+
+/* ---------- Nốt nhạc tuôn lên từ bộ phát nhạc (đi ngắn, không chạm cá heo) ---------- */
+const NOTE_G = ['♪', '♫', '♩', '♬'], NOTE_C = [0xffd1e8, 0xcfe8ff, 0xfff0b8, 0xd9ffe9, 0xe6d4ff];
+const noteTex = [0,1,2,3].map(v => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 3.2; g.lineCap = 'round'; g.shadowColor = 'rgba(255,255,255,.8)'; g.shadowBlur = 7;
+  const head = (x, y) => { g.beginPath(); g.ellipse(x, y, 9, 6.5, -.45, 0, TAU); v === 2 ? g.stroke() : g.fill(); };
+  if(v === 0 || v === 2){ head(54, 92); g.beginPath(); g.moveTo(62, 90); g.lineTo(62, 30); if(v === 0){ g.bezierCurveTo(66, 44, 86, 46, 84, 66); } g.stroke(); }
+  else { head(40, 96); head(80, 88); g.beginPath(); g.moveTo(48, 94); g.lineTo(48, 36); g.lineTo(88, 28); g.lineTo(88, 86); g.stroke(); g.lineWidth = 5; g.beginPath(); g.moveTo(48, 40); g.lineTo(88, 32); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; });
+const NOTE_N = 26, noteP = [];
+for(let k = 0; k < NOTE_N; k++){
+  const m = new THREE.SpriteMaterial({map:noteTex[k % 4], color:NOTE_C[k % 5], transparent:true, depthWrite:false, opacity:0, blending:THREE.AdditiveBlending});
+  const sp = new THREE.Sprite(m); sp.renderOrder = 10; sp.visible = false; scene.add(sp); noteP.push({sp, a:false, t:0, x:0, y:0, z:0, ph:0, sc:.5});
+}
+let noteK = 0;
+function spawnNote(i){
+  const n = noteP[noteK++ % NOTE_N]; n.a = true; n.t = 0; n.sp.visible = true;
+  const v = machine.localToWorld(new THREE.Vector3(toothX(i) + (Math.random()-.5)*.25, CY + CR + .12, -(.9 + Math.random()*.8)));
+  n.x = v.x; n.y = v.y; n.z = v.z; n.ph = Math.random()*TAU; n.sc = .6 + Math.random()*.2;
+}
+function updateNotes(dt){
+  for(const n of noteP){ if(!n.a) continue; n.t += dt/1.9; if(n.t >= 1){ n.a = false; n.sp.visible = false; continue; }
+    const k = n.t, e = 1 - Math.pow(1 - k, 2);
+    n.sp.position.set(n.x + Math.sin(n.ph + k*5)*.18, n.y + e*Math.max(2.2, BH*.34), n.z); n.sp.scale.setScalar(n.sc*(.7 + .5*Math.min(1, k*3)));
+    n.sp.material.opacity = Math.min(1, k*8)*Math.min(1, (1 - k)*2.2)*.95; }
+}
+
+/* ---------- Hiệu ứng phủ cả hộp pha lê ---------- */
+const FXN = ['Không', 'Tuyết rơi', 'Mưa nhẹ', 'Sương khói', 'Lửa lò sưởi', 'Pháo hoa'];
+let fxMode = 1;
+const fog = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64,64,0,64,64,64); gr.addColorStop(0,'rgba(255,255,255,.55)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0,0,128,128); return new THREE.CanvasTexture(c); })();
+const fxSnow = (() => { const N = 260, p = new Float32Array(N*3), v = [];
+  for(let i = 0; i < N; i++){ p[i*3] = (Math.random()-.5)*BW*.94; p[i*3+1] = FLT + Math.random()*BHF; p[i*3+2] = (Math.random()-.5)*BD*.94; v.push(.5 + Math.random()*.6); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  const o = new THREE.Points(g, new THREE.PointsMaterial({map:spark, size:.3, color:0xffffff, transparent:true, depthWrite:false, opacity:.95})); o.renderOrder = 9; o.userData = {p, v, N}; scene.add(o); return o; })();
+const fxRain = (() => { const N = 55, p = new Float32Array(N*6), v = [];
+  for(let i = 0; i < N; i++){ const x = (Math.random()-.5)*BW*.94, y = FLT + Math.random()*BHF, z = (Math.random()-.5)*BD*.94; p.set([x,y,z,x,y-.28,z], i*6); v.push(3.2 + Math.random()*1.2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  const o = new THREE.LineSegments(g, new THREE.LineBasicMaterial({color:0xcfe6ff, transparent:true, opacity:.3, depthWrite:false})); o.renderOrder = 9; o.userData = {p, v, N}; scene.add(o); return o; })();
+const fxSmoke = (() => { const gp = new THREE.Group(); const a = [];
+  for(let i = 0; i < 22; i++){ const m = new THREE.SpriteMaterial({map:spark, transparent:true, depthWrite:false, opacity:0, color:0xcfd8e6}); const sp = new THREE.Sprite(m); sp.renderOrder = 8; gp.add(sp); a.push({sp, t:i/22, x:0, z:0, dx:0, s:1}); }
+  gp.userData = {a}; scene.add(gp); return gp; })();
+const fxFire = (() => { const gp = new THREE.Group(); const a = [];
+  for(let i = 0; i < 14; i++){ const m = new THREE.SpriteMaterial({map:spark, color:0xff5a12, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, opacity:.6}); const sp = new THREE.Sprite(m); sp.renderOrder = 8; gp.add(sp); a.push({sp, t:Math.random(), x:-1.3 + 2.6*i/13, s:.6 + Math.random()*.5}); }
+  const bedTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(128,32,0,128,32,128); gr.addColorStop(0,'rgba(255,120,30,.9)'); gr.addColorStop(.5,'rgba(255,60,10,.4)'); gr.addColorStop(1,'rgba(255,40,0,0)'); g.fillStyle = gr; g.fillRect(0,0,256,64); return new THREE.CanvasTexture(c); })();
+  const bed = new THREE.Mesh(new THREE.PlaneGeometry(3.6, .9).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({map:bedTex, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false})); bed.position.y = FLT + .05; bed.renderOrder = 8; gp.add(bed);
+  const light = new THREE.PointLight(0xff6a1a, 1.2, 9); light.position.set(0, FLT + .8, 0); gp.add(light);
+  gp.userData = {a, light, bed}; scene.add(gp); return gp; })();
+const fxFW = (() => { const MAXP = 700, pos = new Float32Array(MAXP*3), col = new Float32Array(MAXP*3);
+  const P = []; for(let i = 0; i < MAXP; i++) P.push({a:false, vx:0, vy:0, vz:0, l:0, ml:1, r:1, g:1, b:1, rocket:false, ty:0});
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const o = new THREE.Points(geo, new THREE.PointsMaterial({map:spark, size:.34, vertexColors:true, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending})); o.renderOrder = 9; o.frustumCulled = false;
+  o.userData = {MAXP, pos, col, P, cd:.3}; scene.add(o); return o; })();
+function fwSpawn(x, y, z, vx, vy, vz, l, r, g, b, rocket, ty){
+  const {MAXP, P, pos} = fxFW.userData;
+  for(let i = 0; i < MAXP; i++){ const q = P[i]; if(!q.a){ q.a = true; q.vx = vx; q.vy = vy; q.vz = vz; q.l = q.ml = l; q.r = r; q.g = g; q.b = b; q.rocket = !!rocket; q.ty = ty || 0; pos[i*3] = x; pos[i*3+1] = y; pos[i*3+2] = z; return i; } }
+}
+function setFx(i){
+  fxMode = i; fxSnow.visible = i === 1; fxRain.visible = i === 2; fxSmoke.visible = i === 3; fxFire.visible = i === 4; fxFW.visible = i === 5;
+  document.querySelectorAll('#bx button').forEach(x => x.classList.toggle('on', +x.dataset.i === i));
+}
+const _c = new THREE.Color();
+function updateFx(dt, now){
+  if(fxMode === 1){ const {p, v, N} = fxSnow.userData;
+    for(let i = 0; i < N; i++){ p[i*3+1] -= v[i]*dt; p[i*3] += Math.sin(now*.0007 + i)*.25*dt; if(p[i*3+1] < FLT + .1){ p[i*3+1] = FLT + BHF; p[i*3] = (Math.random()-.5)*BW*.94; p[i*3+2] = (Math.random()-.5)*BD*.94; } }
+    fxSnow.geometry.attributes.position.needsUpdate = true;
+  } else if(fxMode === 2){ const {p, v, N} = fxRain.userData;
+    for(let i = 0; i < N; i++){ const d = v[i]*dt; p[i*6+1] -= d; p[i*6+4] -= d; if(p[i*6+4] < FLT + .05){ const x = (Math.random()-.5)*BW*.94, z = (Math.random()-.5)*BD*.94, y = FLT + BHF; p[i*6] = x; p[i*6+1] = y; p[i*6+2] = z; p[i*6+3] = x; p[i*6+4] = y - .28; p[i*6+5] = z; } }
+    fxRain.geometry.attributes.position.needsUpdate = true;
+  } else if(fxMode === 3){
+    for(const o of fxSmoke.userData.a){ o.t += dt*.11; if(o.t > 1){ o.t = 0; o.x = (Math.random()-.5)*1.2; o.z = (Math.random()-.5)*.9; o.dx = (Math.random()-.5)*.9; o.s = .8 + Math.random()*.7; }
+      const k = o.t; o.sp.position.set(o.x + o.dx*k + Math.sin(now*.0006 + o.s*7)*.35*k, FLT + .2 + k*8.5, o.z); const sc = (1.1 + k*3.6)*o.s; o.sp.scale.set(sc, sc, 1); o.sp.material.opacity = Math.sin(Math.min(1, k*1.15)*Math.PI)*.34; }
+  } else if(fxMode === 4){ const {a, light, bed} = fxFire.userData;
+    for(const o of a){ o.t += dt*(.9 + o.s); if(o.t > 1){ o.t = 0; o.s = .6 + Math.random()*.5; }
+      const k = o.t, sway = Math.sin(now*.008 + o.x*5)*.06*k; o.sp.position.set(o.x + sway, FLT + .08 + k*.75*o.s, Math.sin(o.x*3)*.12);
+      const sc = (1.15 - k*.85)*o.s*1.05; o.sp.scale.set(sc*.9, sc*1.5, 1); o.sp.material.opacity = .7*(1-k*k); o.sp.material.color.setHSL(.015 + .06*(1-k), 1, .45 + .12*(1-k)); }
+    light.intensity = 1.1 + .5*Math.sin(now*.017) + .25*Math.sin(now*.041); bed.material.opacity = .75 + .2*Math.sin(now*.013);
+  } else if(fxMode === 5){ const U = fxFW.userData, {P, pos, col, MAXP} = U;
+    U.cd -= dt; if(U.cd <= 0){ U.cd = .7 + Math.random()*.9; const ty = FLT + BHF*.45 + Math.random()*BHF*.4; _c.setHSL(Math.random(), 1, .65); fwSpawn((Math.random()-.5)*.8, FLT + .1, (Math.random()-.5)*.8, (Math.random()-.5)*.3, 8 + Math.random()*2, 0, 3, 1, .85, .5, true, ty); }
+    for(let i = 0; i < MAXP; i++){ const q = P[i]; if(!q.a){ col[i*3] = col[i*3+1] = col[i*3+2] = 0; pos[i*3+1] = -50; continue; }
+      pos[i*3] += q.vx*dt; pos[i*3+1] += q.vy*dt; pos[i*3+2] += q.vz*dt;
+      if(q.rocket){
+        fwSpawn(pos[i*3], pos[i*3+1], pos[i*3+2], 0, -.5, 0, .45, .9, .7, .4);
+        if(pos[i*3+1] >= q.ty){ q.a = false; const h = Math.random(); _c.setHSL(h, 1, .62); const n = 70; for(let k = 0; k < n; k++){ const th = Math.random()*TAU, ph = Math.acos(2*Math.random()-1), sp = 2.2 + Math.random()*1.4; fwSpawn(pos[i*3], pos[i*3+1], pos[i*3+2], Math.sin(ph)*Math.cos(th)*sp, Math.cos(ph)*sp, Math.sin(ph)*Math.sin(th)*sp, 1.3 + Math.random()*.8, _c.r, _c.g, _c.b); } }
+      } else { q.vy -= 2.4*dt; q.vx *= .985; q.vz *= .985; q.vy *= .985; }
+      q.l -= dt; if(q.l <= 0){ q.a = false; continue; }
+      const f = Math.min(1, q.l/q.ml*1.6); col[i*3] = q.r*f; col[i*3+1] = q.g*f; col[i*3+2] = q.b*f;
+    }
+    fxFW.geometry.attributes.position.needsUpdate = true; fxFW.geometry.attributes.color.needsUpdate = true;
+  }
+}
+setFx(1);
+
+/* ---------- Danh sách chọn bài nhạc và hiệu ứng ---------- */
+/* ---------- Âm thanh (Web Audio) ---------- */
+const SCALE = [0,2,4,5,7,9,11,12,14,16,17,19,21,23,24]; // C5 trở lên, kiểu hộp nhạc
+const MAJ = [0,2,4,5,7,9,11];
+const freq = i => { const d = BASE + i; return 523.25 * Math.pow(2, (MAJ[((d % 7) + 7) % 7] + 12*Math.floor(d/7))/12); };
+let ac = null, master = null;
+function initAudio(){
+  if(ac) return;
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  const comp = ac.createDynamicsCompressor(); comp.connect(ac.destination);
+  master = ac.createGain(); master.gain.value = .6; master.connect(comp);
+  const delay = ac.createDelay(1); delay.delayTime.value = .13;
+  const fb = ac.createGain(); fb.gain.value = .38; const wet = ac.createGain(); wet.gain.value = .26;
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3800;
+  master.connect(delay); delay.connect(lp); lp.connect(fb); fb.connect(delay); lp.connect(wet); wet.connect(comp);
+}
+function pluck(i, when, vel = 1){
+  const f = freq(i), v = .2 * vel, dur = Math.max(1.3, 3.2 - f/600);
+  // tiếng lược kim loại: âm gốc ngân dài + hai họa âm lệch (không nguyên) tắt nhanh, thêm tiếng "tách" nhỏ khi gai gảy
+  [[1, v, dur], [2.01, v*.28, dur*.45], [2.76, v*.14, .42], [5.4, v*.06, .16], [Math.min(7.9, 11000/f), v*.05, .05]].forEach(([mult, amp, dec]) => {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine'; o.frequency.value = f*mult;
+    g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(amp, when+.003); g.gain.exponentialRampToValueAtTime(.0001, when+dec);
+    o.connect(g); g.connect(master); o.start(when); o.stop(when+dec+.05);
+  });
+}
+
+/* ---------- Phát / dừng ---------- */
+let playing = false, beat = 0, startT = 0, startBeat = 0, scheduled = 0, lastVis = 0, windT = -9;
+function eachNote(from, to, fn){
+  for(let k = Math.floor(from/LOOP); k <= Math.floor(to/LOOP); k++)
+    for(const [b, i, v] of NOTES){ const t = k*LOOP + b; if(t >= from && t < to) fn(t, i, v === undefined ? 1 : v); }
+}
+function setPlay(on){
+  playing = on;
+  $('playTxt').textContent = on ? 'Tắt nhạc' : 'Phát nhạc';
+  $('playIco').innerHTML = on ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4l13 8-13 8z"/>';
+  if(on){
+    initAudio(); ac.resume && ac.resume();
+    master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(.6, ac.currentTime);
+    startT = ac.currentTime + .08; startBeat = beat; scheduled = beat; lastVis = beat; windT = performance.now();
+  } else if(ac){
+    master.gain.setTargetAtTime(0, ac.currentTime, .05);
+  }
+}
+$('play').onclick = () => setPlay(!playing);
+function setSong(i, save = true){
+  curSong = i; const S = SONGS[i]; NOTES = S.notes; BPM = S.bpm; BPS = BPM/60; LOOP = S.loop; BASE = S.base; buildPins(); beat = 0;
+  if(playing && ac){ startT = ac.currentTime + .08; startBeat = 0; scheduled = 0; lastVis = 0; windT = performance.now(); }
+  $('songSel').value = String(i); if(save) store.set('song', String(i));
+}
+$('songSel').innerHTML = SONGS.map((t, i) => `<option value="${i}">${t.name.replace(' (nhạc mẫu)', '')}</option>`).join('');
+$('songSel').onchange = e => setSong(+e.target.value);
+$('fxSel').innerHTML = FXN.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+$('fxSel').onchange = e => { setFx(+e.target.value); store.set('fx', e.target.value); };
+{ const s = +store.get('song', '0'); setSong(SONGS[s] ? s : 0, false); const f = +store.get('fx', '1'), fv = FXN[f] ? f : 1; setFx(fv); $('fxSel').value = String(fv); }
+
+/* ---------- Chạm chọn bộ phận ---------- */
+let selected = null;
+const ACCENT = new THREE.Color(0xff9ec4);
+function select(id){
+  selected = id;
+  for(const p of Object.values(parts)){
+    const on = p.id === id, dim = id && !on;
+    for(const m of p.mats){
+      m.opacity = m.userData.base * (dim ? (p.id==='box' ? .5 : .3) : on ? 1.25 : 1);
+      if(m.emissive){ if(!m.userData.e) m.userData.e = m.emissive.clone(); m.emissive.copy(on ? ACCENT : m.userData.e); if(on) m.emissive.multiplyScalar(.45); }
+    }
+    for(const l of p.lines){ l.color.set(on ? 0xffffff : l.userData.c); l.opacity = l.userData.base * (dim ? .3 : on ? 2 : 1); }
+  }
+  pinMat.emissive.set(id === 'cyl' ? 0xff9ec4 : 0x5a3c08);
+  document.querySelectorAll('#chips button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  if(id){ $('infoT').textContent = parts[id].name; $('infoD').textContent = parts[id].desc; $('info').hidden = false; }
+  else $('info').hidden = true;
+}
+$('infoClose').onclick = () => select(null);
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null;
+const cv = renderer.domElement;
+cv.addEventListener('pointerdown', e => { down = {x:e.clientX, y:e.clientY}; hideHint(); });
+cv.addEventListener('pointerup', e => {
+  if(!down || Math.hypot(e.clientX-down.x, e.clientY-down.y) > 8) return; down = null;
+  const r = cv.getBoundingClientRect();
+  ptr.set((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1);
+  ray.setFromCamera(ptr, camera);
+  const hits = ray.intersectObjects(pickables, false);
+  const hit = hits.find(h => h.object.userData.part !== 'box') || hits[0];
+  select(hit ? hit.object.userData.part : null);
+});
+controls.addEventListener('start', () => { hideHint(); });
+function hideHint(){ $('hint').style.opacity = 0; }
+setTimeout(hideHint, 9000);
+$('resetBtn').onclick = () => { resetView(); select(null); };
+$('engBtn').onclick = () => { const p = $('engrave'); p.hidden = !p.hidden; if(!p.hidden){ $('info').hidden = true; $('engText').value = engraved; $('engText').focus(); } };
+$('engForm').onsubmit = e => {
+  e.preventDefault(); engraved = $('engText').value.trim() || DEFAULT_TEXT; engrave(engraved);
+  try { localStorage.setItem('hnmm-text', engraved); } catch(_){}
+  $('engrave').hidden = true; select('text');
+};
+document.addEventListener('visibilitychange', () => { if(document.hidden && playing) setPlay(false); });
+
+/* ---------- Vòng vẽ ---------- */
+const ro = new ResizeObserver(() => { resize(); resetView(); }); ro.observe($('botv'));
+resize(); resetView();
+let last = performance.now();
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now-last)/1000); last = now;
+  if(playing && ac){
+    beat = startBeat + Math.max(0, ac.currentTime - startT) * BPS;
+    const horizon = beat + .2*BPS;
+    eachNote(scheduled, horizon, (t, i, v) => pluck(i, startT + (t - startBeat)/BPS, v));
+    scheduled = Math.max(scheduled, horizon);
+    eachNote(lastVis, beat, (t, i) => { teeth[i].t = now; spawnNote(i); });
+    lastVis = beat;
+  }
+  const phi = TAU * beat / LOOP;
+  cyl.rotation.x = phi;
+  G1.spin.rotation.z = G1.off + phi;
+  G0.spin.rotation.z = G0.off - phi*24/32; barrelSpin.rotation.x = G0.spin.rotation.z;
+  const p1 = -phi*24/10; P1.spin.rotation.z = P1.off + p1; G2.spin.rotation.z = G2.off + p1;
+  const p2 = -p1*24/8; P2.spin.rotation.z = P2.off + p2; fan.rotation.x = p2;
+  const w = (now - windT)/900; crank.rotation.x = w >= 0 && w < 1 ? -TAU*(1-Math.cos(w*Math.PI))/2 : 0;
+  for(const th of teeth){
+    const tt = (now - th.t)/1000;
+    th.g.rotation.x = tt < 1.2 ? -.09*Math.exp(-tt*5)*Math.cos(tt*70) : 0;
+  }
+  /* vật lơ lửng: trôi lên xuống, đổi vật ngẫu nhiên theo giờ đã chọn, chuyển cảnh mờ dần */
+  if(timerSec > 0 && OBJS.length > 1 && now - objT0 > timerSec*1000) randomObj();
+  fade = Math.min(1, fade + dt/.9);
+  const fy = MTOP - .55 + .07*(1 + Math.sin(now/900)) + .1*pulse;   // chỉ nhún lên, luôn chạm bộ máy
+  objSpr.forEach((s, k) => { const on = k === front; s.material.opacity = on ? fade : 1 - fade; s.visible = s.material.opacity > .01 && !!s.material.map; s.position.set(0, fy, 0); });
+  updateFx(dt, now); updateEnergy(dt, now); updateNotes(dt);
+  if(selected !== 'box'){ const bl = parts.box.lines; for(let k = 0; k < bl.length; k++) bl[k].color.setHSL((now*.00004 + k*.09) % 1, .55, .84); }
+  glowMesh.material.opacity = .65 + .2*Math.sin(now/1100);
+  orbit.position.set(Math.cos(now*.0004)*7, 4.5 + Math.sin(now*.0003)*2, Math.sin(now*.0004)*7);
+  controls.update();
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
