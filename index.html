@@ -339,31 +339,31 @@ fresBox.fragmentShader = fresBox.fragmentShader.replace('gl_FragColor = vec4(c +
 const MOON = (() => {
   const R = 1.75, th = THREE.MathUtils.degToRad(48), d = R*.5, ir = R*.8;                 // th: hướng miệng trăng (lên-phải)
   const cx = d*Math.cos(th), cy = d*Math.sin(th), a = (R*R - ir*ir + d*d)/(2*d), al = Math.acos(a/R);
-  const pts = [], N = 72, PHM = th + Math.PI, HH = 126*Math.PI/180, WMAX = R*.8, W0 = R*.13, wf = p => W0 + (WMAX - W0)*Math.pow(Math.cos(Math.PI/2*(p - PHM)/HH), 1.25);
-  const rad = (r, p) => new THREE.Vector2(r*Math.cos(p), r*Math.sin(p));
-  for(let i = 0; i <= N; i++){ const p = PHM - HH + 2*HH*i/N; pts.push(rad(R, p)); }                     // cung ngoài
-  { const pe = PHM + HH, C = rad(R - W0/2, pe), ur = rad(1, pe), tg = new THREE.Vector2(-Math.sin(pe), Math.cos(pe)); for(let i = 1; i < 14; i++){ const b = Math.PI*i/14; pts.push(C.clone().addScaledVector(ur, W0/2*Math.cos(b)).addScaledVector(tg, W0/2*Math.sin(b))); } }   // đầu trăng bo tròn
-  for(let i = N; i >= 0; i--){ const p = PHM - HH + 2*HH*i/N; pts.push(rad(R - wf(p), p)); }          // cung trong
-  { const pe = PHM - HH, C = rad(R - W0/2, pe), ur = rad(1, pe), tg = new THREE.Vector2(-Math.sin(pe), Math.cos(pe)); for(let i = 1; i < 14; i++){ const b = Math.PI*i/14; pts.push(C.clone().addScaledVector(ur, -W0/2*Math.cos(b)).addScaledVector(tg, -W0/2*Math.sin(b))); } }
-  const shape = new THREE.Shape(pts), dep = .62, bev = .14;
+  const pts = [], N = 64;
+  for(let i = 0; i <= N; i++){ const p = th + al + (2*Math.PI - 2*al)*i/N; pts.push(new THREE.Vector2(R*Math.cos(p), R*Math.sin(p))); }
+  const P2 = pts[pts.length - 1], P1 = pts[0], a1 = Math.atan2(P1.y - cy, P1.x - cx);
+  let a2 = Math.atan2(P2.y - cy, P2.x - cx), dl = ((a1 - a2) % (2*Math.PI) + 2*Math.PI) % (2*Math.PI); const mid = a2 + dl/2, toward = Math.cos(mid - (th + Math.PI)) > 0;
+  if(!toward) dl = dl - 2*Math.PI;
+  for(let i = 1; i < N; i++){ const p = a2 + dl*i/N; pts.push(new THREE.Vector2(cx + ir*Math.cos(p), cy + ir*Math.sin(p))); }
+  const shape = new THREE.Shape(pts), dep = .62, bev = .08;
   const geo = new THREE.ExtrudeGeometry(shape, {depth:dep, bevelEnabled:true, bevelThickness:bev, bevelSize:bev, bevelSegments:8, curveSegments:12}); geo.translate(0, 0, -dep/2);
   const grp = new THREE.Group(); grp.rotation.y = Math.PI;                                // nhìn từ -z: +x của hình = bên phải người xem
   const mesh = new THREE.Mesh(geo, fresBox); mesh.renderOrder = 8; mesh.raycast = () => {}; grp.add(mesh);
-  const eg = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({color:0xeaf8ff, transparent:true, opacity:.6})); eg.renderOrder = 9; eg.raycast = () => {}; grp.add(eg);
   grp.position.set(-.1, SLAB + R*.98, -1.0); scene.add(grp);
   /* lấp lánh: các ngôi sao nhỏ nhấp nháy trên thân trăng */
   const sc = document.createElement('canvas'); sc.width = sc.height = 64; const g = sc.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   g.fillStyle = '#fff'; g.beginPath(); g.moveTo(32, 0); g.quadraticCurveTo(32, 32, 64, 32); g.quadraticCurveTo(32, 32, 32, 64); g.quadraticCurveTo(32, 32, 0, 32); g.quadraticCurveTo(32, 32, 32, 0); g.fill();
   const stex = new THREE.CanvasTexture(sc), sp = [];
   for(let i = 0; i < 26; i++){
-    const p = PHM - HH + Math.random()*2*HH, r = R - (Math.random() < .5 ? 0 : wf(p)*Math.random()*.9);
+    const on = Math.random() < .6, p = th + al + Math.random()*(2*Math.PI - 2*al), r = on ? R : ir, ox = on ? 0 : cx, oy = on ? 0 : cy; const q = on ? p : (a2 + dl*Math.random());
     const s = new THREE.Sprite(new THREE.SpriteMaterial({map:stex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, opacity:0}));
-    s.position.set(r*Math.cos(p), r*Math.sin(p), (Math.random() < .5 ? -1 : 1)*(dep/2 + bev)); s.renderOrder = 10; s.userData = {ph:Math.random()*6.28, sp:.8 + Math.random()*1.6, sz:.16 + Math.random()*.22}; grp.add(s); sp.push(s);
+    s.position.set(ox + r*Math.cos(q), oy + r*Math.sin(q), (Math.random() < .5 ? -1 : 1)*(dep/2 + bev)); s.renderOrder = 10; s.userData = {ph:Math.random()*6.28, sp:.8 + Math.random()*1.6, sz:.16 + Math.random()*.22}; grp.add(s); sp.push(s);
   }
   return {grp, sp, R, th};
 })();
 function animMoon(now){
-  if(!MOON.att && textMeshes[0] && SPK.sm){ MOON.att = true; const z = .31 + .14 + .012; [textMeshes[0], SPK.sm].forEach((m, i) => { MOON.grp.add(m); m.position.set(0, 0, z + i*.01); m.rotation.set(0, 0, 0); }); } for(const s of MOON.sp){ const k = Math.max(0, Math.sin(now*.001*s.userData.sp*2 + s.userData.ph)); s.material.opacity = k*k; s.scale.setScalar(s.userData.sz*(.5 + k)); } }
+  if(!MOON.att && textMeshes[0] && SPK.sm){ MOON.att = true; const z = .31 + .08 + .012; [textMeshes[0], SPK.sm].forEach((m, i) => { MOON.grp.add(m); m.position.set(0, 0, z + i*.01); m.rotation.set(0, 0, 0); }); }
+  for(const s of MOON.sp){ const k = Math.max(0, Math.sin(now*.001*s.userData.sp*2 + s.userData.ph)); s.material.opacity = k*k; s.scale.setScalar(s.userData.sz*(.5 + k)); } }
 /* ---------- Vật pha lê ---------- */
 const FALLBACK = [{file:'ca-heo.webp', name:'Cá heo pha lê'}, {file:'ca-voi.webp', name:'Cá voi lưng gù'}, {file:'ca-map.webp', name:'Cá mập pha lê'}];
 let OBJS = [], curObj = -1, objT0 = performance.now(), timerSec = +store.get('timer', '30');
