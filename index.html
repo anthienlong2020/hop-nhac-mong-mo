@@ -159,7 +159,7 @@ function add(p, geo, mat, parent, edges=true){
 }
 
 part('cyl','Trục gai','Ống trụ cắm nhiều gai nhỏ xếp theo bản nhạc. Khi trục quay, mỗi gai bật vào một răng lược đúng lúc để tạo ra một nốt. Vị trí gai dọc theo trục cho biết nốt nào, vị trí quanh vòng tròn cho biết lúc nào. Một vòng quay là trọn một đoạn nhạc.');
-part('comb','Lược kim loại','Một tấm thép được cắt thành 27 răng, mỗi răng là một nốt. Răng nặng hơn (có cục chì nhỏ bên dưới) kêu trầm, răng nhẹ kêu cao. Gai trên trục nhấc răng lên rồi thả ra, răng rung và ngân thành tiếng.');
+part('comb','Lược kim loại','Một tấm thép được cắt thành 33 răng, mỗi răng là một nốt. Răng nặng hơn (có cục chì nhỏ bên dưới) kêu trầm, răng nhẹ kêu cao. Gai trên trục nhấc răng lên rồi thả ra, răng rung và ngân thành tiếng.');
 part('cgear','Bánh răng trục gai','Gắn liền với trục gai. Nó nhận lực từ hộp dây cót ở phía trước rồi truyền tiếp lên bộ bánh răng điều tốc, nhờ vậy trục gai quay đều.');
 part('barrel','Hộp dây cót (lò xo)','Bên trong là dây cót cuộn tròn. Lên dây là cuộn chặt nó lại. Khi nhả, dây cót nới ra từ từ, làm hộp và bánh răng lớn của nó quay, kéo cả bộ máy chạy.');
 part('train','Bánh răng nhân tốc','Hai cặp bánh răng nhỏ nối tiếp nhau, làm tốc độ tăng lên khoảng 7 lần để quay cánh quạt điều tốc.');
@@ -181,9 +181,9 @@ const machine = new THREE.Group(); machine.position.set(-.7, 0, -.2); scene.add(
 const plate = add(parts.frame, new THREE.BoxGeometry(5.6, .06, 5.4), glass(parts.frame, ice, .25), machine, true); plate.position.set(.8, PLH+.03, .6);
 
 /* Trục gai */
-const CY = 2.6, CR = .55, CL = 4.15;
+const CY = 2.6, CR = .55, CL = 5.2;
 let BPM = 84, BPS = BPM/60, LOOP = 24, BASE = 0;
-const TOOTH = 27, toothX = i => -1.65 + i*.15;
+const TOOTH = 33, toothX = i => -1.75 + i*.15;
 const LULLABY = [ // [nhịp, răng] — giai điệu ru tự soạn, 8 ô nhịp 3/4
  [0,9],[1,11],[2,12],[3,11],[4.5,9],[5,7],[6,10],[7,12],[8,14],[9,13],[10,12],[11,11],
  [12,9],[13,12],[14,14],[15,12],[16,11],[17,10],[18,8],[19,11],[20,8],[21,7],[22,9],[23,11],
@@ -221,8 +221,8 @@ const SONGS = [
 let curSong = 0;
 const cyl = new THREE.Group(); cyl.position.set(0, CY, 0); machine.add(cyl);
 const cylMat = glass(parts.cyl, ice, .42);
-add(parts.cyl, new THREE.CylinderGeometry(CR, CR, CL, 48).rotateZ(Math.PI/2).translate(.275, 0, 0), cylMat, cyl);
-add(parts.cyl, new THREE.CylinderGeometry(.06, .06, 4.5, 12).rotateZ(Math.PI/2), glass(parts.cyl, ice, .6), cyl, false).position.x = .35;
+add(parts.cyl, new THREE.CylinderGeometry(CR, CR, CL, 48).rotateZ(Math.PI/2).translate(.7, 0, 0), cylMat, cyl);
+add(parts.cyl, new THREE.CylinderGeometry(.06, .06, 5.4, 12).rotateZ(Math.PI/2), glass(parts.cyl, ice, .6), cyl, false).position.x = .8;
 const pinMat = glass(parts.cyl, 0xfff0b8, .95, {emissive:0x5a3c08});
 const pinGeo = new THREE.CylinderGeometry(.026, .026, .16, 6);
 const pinMeshes = [];
@@ -273,13 +273,13 @@ function mesh(A, B){ // tính góc lệch để răng của B lọt đúng khe c
   B.off = beta + Math.PI - .9*pB - ratio*e;
 }
 
-const XI = .2, BDD = .3, ZB = 1.6, XG = 2.5;
+const XI = .9, BDD = .3, ZB = 1.56, XG = 3.45;
 const G1 = gear(parts.cgear, 24, XG, CY, 0, gold);
-const G0 = gear(parts.barrel, 16, XG, CY, ZB, rose);
+const G0 = gear(parts.barrel, 15, XG, CY, ZB, rose);
 mesh(G1, G0);
 const bevMat = glass(parts.train, gold, .6);
 /* trục ngang phía sau + bánh côn */
-add(parts.frame, new THREE.CylinderGeometry(.045, .045, 2.3, 10).rotateZ(Math.PI/2).translate(1.6, CY, ZB), glass(parts.frame, ice, .6), machine, false);
+add(parts.frame, new THREE.CylinderGeometry(.045, .045, 2.3, 10).rotateZ(Math.PI/2).translate(2.35, CY, ZB), glass(parts.frame, ice, .6), machine, false);
 const BA = new THREE.Group(); BA.position.set(XI + BDD, CY, ZB); machine.add(BA);
 { const m = add(parts.train, new THREE.CylinderGeometry(.2, .4, .2, 14, 1).rotateZ(Math.PI/2), bevMat, BA, false); m.material.flatShading = true; }
 add(parts.train, new THREE.CylinderGeometry(.5, .5, .06, 28).rotateZ(Math.PI/2).translate(.14, 0, 0), bevMat, BA, false);
@@ -290,16 +290,16 @@ add(parts.train, new THREE.CylinderGeometry(.5, .5, .06, 28).translate(0, -.14, 
 const BY2 = CY - 1.15;
 add(parts.frame, new THREE.CylinderGeometry(.045, .045, CY + 1.25 - PLH, 10).translate(XI, PLH + (CY + 1.25 - PLH)/2, ZB), glass(parts.frame, ice, .6), machine, false);
 const barrelSpin = new THREE.Group(); barrelSpin.position.set(XI, BY2, ZB); machine.add(barrelSpin);
-add(parts.barrel, new THREE.CylinderGeometry(.74, .74, .46, 40), glass(parts.barrel, rose, .22), barrelSpin);
-const spiralPts = []; for(let t=0;t<=1;t+=.004){ const a = t*TAU*5, r = .1 + t*.58; spiralPts.push(new THREE.Vector3(r*Math.cos(a), 0, r*Math.sin(a))); }
+add(parts.barrel, new THREE.CylinderGeometry(.84, .84, .5, 44), glass(parts.barrel, rose, .22), barrelSpin);
+const spiralPts = []; for(let t=0;t<=1;t+=.004){ const a = t*TAU*6, r = .1 + t*.66; spiralPts.push(new THREE.Vector3(r*Math.cos(a), 0, r*Math.sin(a))); }
 add(parts.barrel, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spiralPts), 400, .02, 5), glass(parts.barrel, 0xffe08a, .9, {emissive:0x40300a}), barrelSpin, false);
 /* tay quay dựng đứng */
 const crank = new THREE.Group(); crank.position.set(XI, CY + 1.25, ZB); machine.add(crank);
 const crankMat = glass(parts.crank, gold, .7, {metalness:.4});
-add(parts.crank, new THREE.CylinderGeometry(.09, .09, .12, 16), crankMat, crank, false);
-add(parts.crank, new THREE.BoxGeometry(.9, .08, .1).translate(.45, 0, 0), crankMat, crank, false);
-add(parts.crank, new THREE.CylinderGeometry(.07, .07, .4, 12).translate(.88, -.2, 0), crankMat, crank, false);
-add(parts.crank, new THREE.SphereGeometry(.14, 16, 12).translate(.88, -.45, 0), crankMat, crank, false);
+add(parts.crank, new THREE.CylinderGeometry(.09, .09, .14, 16), crankMat, crank, false);
+const wing = new THREE.Shape(); wing.moveTo(0,-.12); wing.absarc(0,.62,.34,-.35*Math.PI,1.35*Math.PI,false); wing.lineTo(0,-.12);
+for(const s of [1,-1]){ const arm = new THREE.Group(); arm.rotation.y = s > 0 ? 0 : Math.PI; crank.add(arm);
+  const w = add(parts.crank, new THREE.ExtrudeGeometry(wing, {depth:.1, bevelEnabled:true, bevelSize:.03, bevelThickness:.03, bevelSegments:2}), crankMat, arm); w.rotation.x = -Math.PI/2; w.position.y = .05; w.position.z = 0; }
 /* quạt điều tốc ở đầu trái trục gai */
 const fan = new THREE.Group(); fan.position.set(-2.08, CY, 0); machine.add(fan);
 const fanMat = glass(parts.fan, mint, .55);
@@ -308,7 +308,7 @@ for(const s of [1,-1]) add(parts.fan, new THREE.BoxGeometry(.05, .6, .16).transl
 for(const s of [1,-1]) add(parts.fan, new THREE.BoxGeometry(.05, .16, .6).translate(0, 0, s*.36), fanMat, fan);
 /* khung đỡ */
 const frameMat = glass(parts.frame, ice, .3);
-for(const [x, z] of [[-1.88, 0], [2.2, 0], [2.8, ZB], [1.1, ZB]]) add(parts.frame, new THREE.BoxGeometry(.14, CY-PLH, .4).translate(x, PLH+(CY-PLH)/2, z), frameMat, machine);
+for(const [x, z] of [[-1.88, 0], [.7, 0], [3.15, 0], [3.2, ZB], [2.0, ZB]]) add(parts.frame, new THREE.BoxGeometry(.14, CY-PLH, .4).translate(x, PLH+(CY-PLH)/2, z), frameMat, machine);
 
 /* ---------- Đế pha lê bo tròn + bộ máy bên trong ---------- */
 const BW = 5.8, BD = 4.4; let fresRef = null;
