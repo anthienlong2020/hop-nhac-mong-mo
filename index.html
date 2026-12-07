@@ -273,39 +273,42 @@ function mesh(A, B){ // tính góc lệch để răng của B lọt đúng khe c
   B.off = beta + Math.PI - .9*pB - ratio*e;
 }
 
-const XI = 2.85, BDD = .3;   // trục đứng đi qua XI; bánh côn lệch BDD so với giao điểm
-const bevelMat = glass(parts.cgear, gold, .6);
-function bevelGear(p, N, big, small, h, mat){ const g = new THREE.CylinderGeometry(small, big, h, N, 1); return add(p, g, mat, new THREE.Group(), false); }
-const BA = new THREE.Group(); BA.position.set(XI - BDD, CY, 0); machine.add(BA);   // trên trục gai, hướng +x
-{ const m = add(parts.cgear, new THREE.CylinderGeometry(.2, .4, .2, 14, 1).rotateZ(-Math.PI/2), bevelMat, BA, false); m.material.flatShading = true; }
-add(parts.cgear, new THREE.CylinderGeometry(.5, .5, .06, 28).rotateZ(Math.PI/2).translate(-.14, 0, 0), bevelMat, BA, false);
-const BV = new THREE.Group(); BV.position.set(XI, CY - BDD, 0); machine.add(BV);    // trên trục đứng, hướng +y
-{ const m = add(parts.train, new THREE.CylinderGeometry(.2, .4, .2, 18, 1), glass(parts.train, gold, .6), BV, false); m.material.flatShading = true; }
-add(parts.train, new THREE.CylinderGeometry(.5, .5, .06, 28).translate(0, -.14, 0), glass(parts.train, gold, .6), BV, false);
-/* Trục đứng + hộp dây cót nằm ngang */
+const XI = .2, BDD = .3, ZB = 1.6, XG = 2.5;
+const G1 = gear(parts.cgear, 24, XG, CY, 0, gold);
+const G0 = gear(parts.barrel, 16, XG, CY, ZB, rose);
+mesh(G1, G0);
+const bevMat = glass(parts.train, gold, .6);
+/* trục ngang phía sau + bánh côn */
+add(parts.frame, new THREE.CylinderGeometry(.045, .045, 2.3, 10).rotateZ(Math.PI/2).translate(1.6, CY, ZB), glass(parts.frame, ice, .6), machine, false);
+const BA = new THREE.Group(); BA.position.set(XI + BDD, CY, ZB); machine.add(BA);
+{ const m = add(parts.train, new THREE.CylinderGeometry(.2, .4, .2, 14, 1).rotateZ(Math.PI/2), bevMat, BA, false); m.material.flatShading = true; }
+add(parts.train, new THREE.CylinderGeometry(.5, .5, .06, 28).rotateZ(Math.PI/2).translate(.14, 0, 0), bevMat, BA, false);
+const BV = new THREE.Group(); BV.position.set(XI, CY - BDD, ZB); machine.add(BV);
+{ const m = add(parts.train, new THREE.CylinderGeometry(.2, .4, .2, 18, 1), bevMat, BV, false); m.material.flatShading = true; }
+add(parts.train, new THREE.CylinderGeometry(.5, .5, .06, 28).translate(0, -.14, 0), bevMat, BV, false);
+/* trục đứng + hộp dây cót nằm ngang */
 const BY2 = CY - 1.15;
-add(parts.frame, new THREE.CylinderGeometry(.045, .045, CY + 1.25 - PLH, 10).translate(XI, PLH + (CY + 1.25 - PLH)/2, 0), glass(parts.frame, ice, .6), machine, false);
-const barrelSpin = new THREE.Group(); barrelSpin.position.set(XI, BY2, 0); machine.add(barrelSpin);
+add(parts.frame, new THREE.CylinderGeometry(.045, .045, CY + 1.25 - PLH, 10).translate(XI, PLH + (CY + 1.25 - PLH)/2, ZB), glass(parts.frame, ice, .6), machine, false);
+const barrelSpin = new THREE.Group(); barrelSpin.position.set(XI, BY2, ZB); machine.add(barrelSpin);
 add(parts.barrel, new THREE.CylinderGeometry(.74, .74, .46, 40), glass(parts.barrel, rose, .22), barrelSpin);
 const spiralPts = []; for(let t=0;t<=1;t+=.004){ const a = t*TAU*5, r = .1 + t*.58; spiralPts.push(new THREE.Vector3(r*Math.cos(a), 0, r*Math.sin(a))); }
 add(parts.barrel, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spiralPts), 400, .02, 5), glass(parts.barrel, 0xffe08a, .9, {emissive:0x40300a}), barrelSpin, false);
-/* Tay quay dựng đứng phía trên */
-const crank = new THREE.Group(); crank.position.set(XI, CY + 1.25, 0); machine.add(crank);
+/* tay quay dựng đứng */
+const crank = new THREE.Group(); crank.position.set(XI, CY + 1.25, ZB); machine.add(crank);
 const crankMat = glass(parts.crank, gold, .7, {metalness:.4});
 add(parts.crank, new THREE.CylinderGeometry(.09, .09, .12, 16), crankMat, crank, false);
 add(parts.crank, new THREE.BoxGeometry(.9, .08, .1).translate(.45, 0, 0), crankMat, crank, false);
 add(parts.crank, new THREE.CylinderGeometry(.07, .07, .4, 12).translate(.88, -.2, 0), crankMat, crank, false);
 add(parts.crank, new THREE.SphereGeometry(.14, 16, 12).translate(.88, -.45, 0), crankMat, crank, false);
-/* Cánh quạt điều tốc: đầu trái trục gai */
+/* quạt điều tốc ở đầu trái trục gai */
 const fan = new THREE.Group(); fan.position.set(-2.08, CY, 0); machine.add(fan);
 const fanMat = glass(parts.fan, mint, .55);
 add(parts.fan, new THREE.CylinderGeometry(.05, .05, .5, 10).rotateZ(Math.PI/2).translate(.2, 0, 0), fanMat, fan, false);
 for(const s of [1,-1]) add(parts.fan, new THREE.BoxGeometry(.05, .6, .16).translate(0, s*.36, 0), fanMat, fan);
 for(const s of [1,-1]) add(parts.fan, new THREE.BoxGeometry(.05, .16, .6).translate(0, 0, s*.36), fanMat, fan);
-
-/* Khung đỡ */
+/* khung đỡ */
 const frameMat = glass(parts.frame, ice, .3);
-for(const x of [-1.88, 2.0]) add(parts.frame, new THREE.BoxGeometry(.14, CY-PLH, .4).translate(x, PLH+(CY-PLH)/2, 0), frameMat, machine);
+for(const [x, z] of [[-1.88, 0], [2.2, 0], [2.8, ZB], [1.1, ZB]]) add(parts.frame, new THREE.BoxGeometry(.14, CY-PLH, .4).translate(x, PLH+(CY-PLH)/2, z), frameMat, machine);
 
 /* ---------- Đế pha lê bo tròn + bộ máy bên trong ---------- */
 const BW = 5.8, BD = 4.4; let fresRef = null;
@@ -947,8 +950,10 @@ document.addEventListener('visibilitychange', () => { if(document.hidden && play
 const ro = new ResizeObserver(() => { resize(); resetView(); }); ro.observe($('botv'));
 resize(); resetView();
 let last = performance.now();
-setInterval(() => { if(!document.hidden || !playing || !ac || SONGS[curSong].user) return; beat = startBeat + Math.max(0, ac.currentTime - startT)*BPS; const hz = beat + 2.5*BPS; eachNote(scheduled, hz, (t, i, v) => pluck(i, startT + (t - startBeat)/BPS, v)); scheduled = Math.max(scheduled, hz); lastVis = beat; if(songRand && beat >= LOOP) randomSong(); }, 400);
+function bgTick(){ if(!playing || !ac || SONGS[curSong].user) return; beat = startBeat + Math.max(0, ac.currentTime - startT)*BPS; const hz = beat + 4*BPS; eachNote(scheduled, hz, (t, i, v) => pluck(i, startT + (t - startBeat)/BPS, v)); scheduled = Math.max(scheduled, hz); if(document.hidden) lastVis = beat; if(songRand && beat >= LOOP) randomSong(); }
+try { const wk = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),250)'], {type:'text/javascript'}))); wk.onmessage = bgTick; } catch(_){ setInterval(bgTick, 300); }
 document.addEventListener('visibilitychange', () => { if(ac && playing && ac.state !== 'running') ac.resume(); });
+window.addEventListener('blur', () => { if(ac && playing && ac.state !== 'running') ac.resume(); });
 function frame(now){
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now-last)/1000); last = now;
@@ -957,13 +962,14 @@ function frame(now){
     const horizon = beat + .2*BPS;
     eachNote(scheduled, horizon, (t, i, v) => pluck(i, startT + (t - startBeat)/BPS, v));
     scheduled = Math.max(scheduled, horizon);
+    if(beat - lastVis > 1.5) lastVis = beat;
     eachNote(lastVis, beat, (t, i) => { teeth[i].t = now; spawnNote(i); });
     lastVis = beat;
     if(SONGS[curSong].user) uaPluck(now); else if(songRand && beat >= LOOP) randomSong();
   }
   const phi = TAU * beat / LOOP;
   cyl.rotation.x = phi;
-  BA.rotation.x = phi; { const ps = -phi*.75; BV.rotation.y = ps; barrelSpin.rotation.y = ps; } fan.rotation.x = phi*6;
+  G1.spin.rotation.z = G1.off + phi; G0.spin.rotation.z = G0.off - phi*24/16; { const sa = G0.spin.rotation.z; BA.rotation.x = sa; const ps = -sa*.35; BV.rotation.y = ps; barrelSpin.rotation.y = ps; } fan.rotation.x = phi*6;
   const w = (now - windT)/900; crank.rotation.y = w >= 0 && w < 1 ? -TAU*(1-Math.cos(w*Math.PI))/2 : 0;
   for(const th of teeth){
     const tt = (now - th.t)/1000;
