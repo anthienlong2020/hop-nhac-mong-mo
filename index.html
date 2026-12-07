@@ -31,9 +31,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #info p{margin:0;font-size:14px;line-height:1.45;color:#d8e8ec}
 #info .x{position:absolute;right:4px;top:4px;width:40px;height:40px;border:0;background:none;color:var(--soft);font-size:24px;cursor:pointer;border-radius:10px}
 .hid{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.bar{position:absolute;inset:0;pointer-events:none;z-index:6}
-.ib{position:absolute;left:0;top:0;width:40px;height:40px;border-radius:30%;border:1px solid rgba(255,255,255,.55);background:rgba(8,22,28,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0;pointer-events:auto;box-shadow:0 2px 8px rgba(0,0,0,.35)}
-.ib svg{width:58%;height:58%}
+.bar{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ib{width:40px;height:40px}
 .ib.on{background:rgba(255,158,196,.22);border-color:var(--rose);color:var(--rose)}
 .ib.main{background:var(--rose);color:#2a0f1c;border-color:var(--rose)}
 #menu{position:absolute;left:10px;right:10px;bottom:70px;z-index:7;background:rgba(10,26,32,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:16px;padding:10px 8px 8px;box-shadow:0 12px 40px rgba(0,0,0,.5);max-height:56%;display:flex;flex-direction:column}
@@ -568,7 +567,7 @@ function eachNote(from, to, fn){
 function setPlay(on){
   playing = on;
   $('playTxt').textContent = on ? 'Tắt nhạc' : 'Phát nhạc';
-  $('playIco').innerHTML = on ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4l13 8-13 8z"/>';
+  paintPlay(on); $('playIco').innerHTML = on ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4l13 8-13 8z"/>';
   if(on){
     initAudio(); ac.resume && ac.resume();
     master.gain.cancelScheduledValues(ac.currentTime); master.gain.setValueAtTime(.6, ac.currentTime);
@@ -616,6 +615,7 @@ cv.addEventListener('pointerup', e => {
   const r = cv.getBoundingClientRect();
   ptr.set((e.clientX-r.left)/r.width*2-1, -(e.clientY-r.top)/r.height*2+1);
   ray.setFromCamera(ptr, camera);
+  if(btnHit()) return;
   const hits = ray.intersectObjects(pickables, false);
   const hit = hits.find(h => h.object.userData.part !== 'box') || hits[0];
   select(hit ? hit.object.userData.part : null);
@@ -635,38 +635,79 @@ const MENUS = {bObj:['Vật pha lê', 'objSel'], bTimer:['Đổi vật ngẫu nh
 let menuOpen = null;
 function closeMenu(){ $('menu').hidden = true; menuOpen = null; document.querySelectorAll('.bar .ib').forEach(b => b.classList.remove('on')); }
 function openMenu(id){
-  if(menuOpen === id) return closeMenu();
+  if(menuOpen === id || downMenu === id){ downMenu = null; return closeMenu(); }
   closeMenu(); $('info').hidden = true; $('engrave').hidden = true; $('howto').hidden = true;
   const [title, sid] = MENUS[id], sel = $(sid); menuOpen = id; $(id).classList.add('on');
   $('menuT').textContent = title.toUpperCase();
   const L = $('menuL'); L.innerHTML = '';
   [...sel.options].forEach(o => { const b = document.createElement('button'); b.textContent = o.textContent; if(o.value === sel.value) b.classList.add('on');
     b.onclick = () => { sel.value = o.value; sel.dispatchEvent(new Event('change')); closeMenu(); }; L.appendChild(b); });
-  { const H = renderer.domElement.clientHeight, top = Math.min(...BTNS.map(b => b._y || H)); $('menu').style.bottom = Math.max(8, H - top + 10) + 'px'; $('menu').style.maxHeight = Math.max(120, top - 20) + 'px'; }
+  { const H = renderer.domElement.clientHeight, top = scr(0, SLAB, -BD/2)[1]; $('menu').style.bottom = Math.max(8, H - top + 14) + 'px'; $('menu').style.maxHeight = Math.max(140, top - 24) + 'px'; }
   $('menu').hidden = false; const on = L.querySelector('.on'); if(on) on.scrollIntoView({block:'center'});
 }
 Object.keys(MENUS).forEach(id => { $(id).onclick = () => openMenu(id); });
-renderer.domElement.addEventListener('pointerdown', closeMenu);
-/* nút nằm trên cạnh dưới hộp: bám theo mặt đế đang quay về phía người xem */
-const BTNS = [...$('bar').children], FACES = [[0,0,1],[0,0,-1],[1,0,0],[-1,0,0]], _pv = new THREE.Vector3();
-const scr = (x, y, z) => { _pv.set(x, y, z).project(camera); return [(_pv.x*.5 + .5)*renderer.domElement.clientWidth, (-_pv.y*.5 + .5)*renderer.domElement.clientHeight]; };
-function layoutBar(){
-  let best = FACES[0], bs = -9; const cp = camera.position;
-  for(const n of FACES){ const cx = n[0]*BW/2, cz = n[2]*BD/2, l = Math.hypot(cp.x - cx, cp.y - SLAB/2, cp.z - cz), s = ((cp.x - cx)*n[0] + (cp.z - cz)*n[2])/l; if(s > bs){ bs = s; best = n; } }
-  const tx = -best[2], tz = best[0], half = (best[0] ? BD : BW)/2, cx = best[0]*BW/2, cz = best[2]*BD/2, N = BTNS.length;
-  const P = i => { const u = ((i + .5)/N*2 - 1)*half*.95; return [cx + tx*u, cz + tz*u]; };
-  let flip = false; { const a = P(0), b = P(N - 1); flip = scr(a[0], SLAB/2, a[1])[0] > scr(b[0], SLAB/2, b[1])[0]; }
-  const a0 = P(0), a1 = P(1), s0 = scr(a0[0], SLAB/2, a0[1]), s1 = scr(a1[0], SLAB/2, a1[1]), spacing = Math.hypot(s1[0] - s0[0], s1[1] - s0[1]);
-  const tp = scr(a0[0], SLAB*.92, a0[1]), bt = scr(a0[0], SLAB*.08, a0[1]), thick = Math.hypot(tp[0] - bt[0], tp[1] - bt[1]);
-  const sz = Math.max(26, Math.min(46, thick*.86, spacing*.94));
-  BTNS.forEach((b, k) => { const q = P(flip ? N - 1 - k : k), s = scr(q[0], SLAB/2, q[1]); b.style.width = b.style.height = sz + 'px'; b.style.transform = `translate(${(s[0] - sz/2).toFixed(1)}px, ${(s[1] - sz/2).toFixed(1)}px)`; b._y = s[1] - sz/2; });
+let downMenu = null; renderer.domElement.addEventListener('pointerdown', () => { downMenu = menuOpen; closeMenu(); });
+/* ---------- 8 nút kẹo bóng 3D gắn cố định trên mặt trước của đế ---------- */
+const BTN_DEF = [['bObj','#58d98a','#128a47','obj'], ['bTimer','#6aa6ff','#1f4fc4','timer'], ['bSong','#ff6fba','#bf1a6c','song'], ['bFx','#ffc65a','#d9770a','fx'], ['play','#ff7a7a','#c01a2c','play'], ['engBtn','#b987ff','#6425c2','eng'], ['resetBtn','#4fdad6','#0f8f93','eye'], ['installBtn','#d79a6a','#7a4521','dl']];
+const ICP = {
+  obj:'M6 4.5h12a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5H6A2.5 2.5 0 0 1 3.5 17V7A2.5 2.5 0 0 1 6 4.5z M4 17l5-4.5 3.5 3 3-2.5 4.5 4 M10.6 10a1.6 1.6 0 1 1-3.2 0a1.6 1.6 0 1 1 3.2 0z',
+  timer:'M19.5 13.5a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0z M12 9.5v4l2.7 1.7 M9.5 3h5 M12 3v3',
+  song:'M9 17.5V5.5l10-2v12 M9 17.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z M19 15.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0z',
+  fx:'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z M19 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z',
+  eng:'M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z M14.5 7.5l3 3',
+  eye:'M3.5 12C5.5 7.5 8.5 5.5 12 5.5s6.5 2 8.5 6.5c-2 4.5-5 6.5-8.5 6.5S5.5 16.5 3.5 12z M14.8 12a2.8 2.8 0 1 1-5.6 0a2.8 2.8 0 1 1 5.6 0z',
+  dl:'M12 3.5v11 M7.5 10.5L12 15l4.5-4.5 M5 19.5h14'
+};
+const bevel = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
+function paintBtn(o){
+  const g = o.c.getContext('2d'), W = 256, H = 320, [id, c1, c2, ic] = o.def; g.clearRect(0, 0, W, H);
+  let gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#fbfbfb'); gr.addColorStop(.5, '#8d949a'); gr.addColorStop(1, '#dfe3e6');
+  g.fillStyle = gr; bevel(g, 8, 8, W-16, H-16, 120); g.fill();                       // viền kim loại
+  gr = g.createLinearGradient(0, 22, 0, H-22); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+  g.fillStyle = gr; bevel(g, 24, 24, W-48, H-48, 104); g.fill();                      // thân kẹo
+  gr = g.createLinearGradient(0, 30, 0, 170); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,.06)');
+  g.fillStyle = gr; bevel(g, 44, 32, W-88, 128, 80); g.fill();                         // vệt bóng phía trên
+  g.fillStyle = 'rgba(255,255,255,.16)'; bevel(g, 56, H-92, W-112, 48, 24); g.fill();   // ánh phản chiếu phía dưới
+  if(o.lit){ g.fillStyle = 'rgba(255,255,255,.22)'; bevel(g, 24, 24, W-48, H-48, 104); g.fill(); }
+  g.save(); g.translate(W/2, 176); g.scale(6.2, 6.2); g.translate(-12, -12);
+  g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 2.3; g.strokeStyle = '#fff'; g.fillStyle = '#fff';
+  g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 4; g.shadowOffsetY = 1.2;
+  if(ic === 'play'){ if(o.playing){ g.fillRect(6.5, 5, 4, 14); g.fillRect(13.5, 5, 4, 14); } else { g.beginPath(); g.moveTo(7.5, 4.5); g.lineTo(19.5, 12); g.lineTo(7.5, 19.5); g.closePath(); g.fill(); } }
+  else g.stroke(new Path2D(ICP[ic]));
+  g.restore(); o.tex.needsUpdate = true;
 }
+const BTNM = [], BW8 = BW/8*.92, BH8 = BW8*1.25;
+BTN_DEF.forEach((def, i) => {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 320; const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(BW8, BH8), new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false}));
+  m.position.set((BW/2 - BW/16)*(1 - 2*i/7), SLAB/2, -BD/2 - .02); m.rotation.y = Math.PI; m.renderOrder = 11; m.userData.btn = def[0]; scene.add(m);
+  const o = {m, c, tex, def, lit:false, playing:false}; m.userData.o = o; BTNM.push(o); paintBtn(o);
+});
+function paintPlay(on){ const o = BTNM.find(b => b.def[0] === 'play'); if(o){ o.playing = on; paintBtn(o); } }
+function btnHit(){
+  const h = ray.intersectObjects(BTNM.map(b => b.m), false)[0]; if(!h) return false;
+  const o = h.object.userData.o; o.m.scale.setScalar(.84); $(o.def[0]).click(); return true;
+}
+function animBtns(){
+  for(const o of BTNM){ const el = $(o.def[0]); o.m.visible = !el.hidden;
+    const s = o.m.scale.x + (1 - o.m.scale.x)*.25; o.m.scale.setScalar(s);
+    const lit = el.classList.contains('on'); if(lit !== o.lit){ o.lit = lit; paintBtn(o); } }
+}
+const scr = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [(v.x*.5 + .5)*renderer.domElement.clientWidth, (-v.y*.5 + .5)*renderer.domElement.clientHeight]; };
+let lastTap = {t:0, x:0, y:0};
+renderer.domElement.addEventListener('pointerup', e => {   // chạm đúp vào khoảng trống: về góc nhìn đầu
+  if(down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) return;
+  const n = performance.now(); if(n - lastTap.t < 340 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24){ resetView(); lastTap.t = 0; } else lastTap = {t:n, x:e.clientX, y:e.clientY};
+});
 /* ---------- Cài app ra màn hình chính (PWA) ---------- */
 let installEv = null;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-if(standalone()) $('installBtn').hidden = true;
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; });
-addEventListener('appinstalled', () => { installEv = null; $('installBtn').hidden = true; $('howto').hidden = true; });
+const hideInstall = () => { $('installBtn').hidden = true; $('howto').hidden = true; try{ localStorage.setItem('hnmm-installed', '1'); }catch(_){} };
+let wasInst = false; try{ wasInst = localStorage.getItem('hnmm-installed') === '1'; }catch(_){}
+if(standalone()){ hideInstall(); } else if(wasInst) $('installBtn').hidden = true;
+if(navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then(l => { if(l && l.length) hideInstall(); }).catch(() => {});
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; try{ localStorage.removeItem('hnmm-installed'); }catch(_){} if(!standalone()) $('installBtn').hidden = false; });
+addEventListener('appinstalled', () => { installEv = null; hideInstall(); });
 $('installBtn').onclick = async () => {
   if(installEv){ installEv.prompt(); try { await installEv.userChoice; } catch(_){} installEv = null; return; }
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -713,7 +754,7 @@ function frame(now){
   if(selected !== 'box'){ const bl = parts.box.lines; for(let k = 0; k < bl.length; k++) bl[k].color.setHSL((now*.00004 + k*.09) % 1, .55, .84); }
   glowMesh.material.opacity = .65 + .2*Math.sin(now/1100);
   orbit.position.set(Math.cos(now*.0004)*7, 4.5 + Math.sin(now*.0003)*2, Math.sin(now*.0004)*7);
-  controls.update(); layoutBar();
+  controls.update(); animBtns();
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);

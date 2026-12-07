@@ -21,5 +21,12 @@
    "type": "image/png",
    "purpose": "any maskable"
   }
+ ],
+ "prefer_related_applications": false,
+ "related_applications": [
+  {
+   "platform": "webapp",
+   "url": "https://anthienlong2020.github.io/hop-nhac-mong-mo/manifest.webmanifest"
+  }
  ]
 }
