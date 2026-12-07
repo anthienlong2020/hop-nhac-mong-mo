@@ -239,7 +239,7 @@ buildPins();
 /* Lược */
 const combZ = -1.8, tipZ = -(CR+.03);
 const combBase = add(parts.comb, new THREE.BoxGeometry(3.2, CY-PLH, .6), glass(parts.comb, mint, .3), machine);
-combBase.position.set(0, PLH+(CY-PLH)/2 - .03, combZ-.3);
+combBase.visible = false; combBase.position.set(0, PLH+(CY-PLH)/2 - .03, combZ-.3);
 const toothMat = glass(parts.comb, 0xffe08a, .8);
 const teeth = [];
 for(let i=0;i<TOOTH;i++){
@@ -430,60 +430,67 @@ const textCanvases = [], textMeshes = [];
 function buildText(){
   parts.text.mats.length = 0;
   for(let k = 0; k < 1; k++){
-    const al = k*Math.PI/2, c = document.createElement('canvas'); c.width = 2048; c.height = 1064; const side = k % 2 === 1;
+    const al = k*Math.PI/2, c = document.createElement('canvas'); c.width = 2048; c.height = 1500; const side = k % 2 === 1;
     const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
     const m = new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false}); m.userData.base = 1; parts.text.mats.push(m);
-    const pw = 6.2;
-    const pl = add(parts.text, new THREE.PlaneGeometry(pw, pw*1064/2048), m, scene, false);
-    pl.position.set(0, SLAB + 1.65, -BD/2 + .45); pl.rotation.y = Math.PI; pl.renderOrder = 6;   /* chữ khắc trên mặt trước tấm lược */
+    const pw = 8.4;
+    const pl = add(parts.text, new THREE.PlaneGeometry(pw, pw*1500/2048), m, machine, false);
+    pl.position.set(0, PLH + 2.6, combZ - .62); pl.rotation.y = Math.PI; pl.renderOrder = 6;   /* chữ khắc trên mặt trước tấm lược */
     textMeshes.push(pl); textCanvases.push({c, tex});
-    { const sc = document.createElement('canvas'); sc.width = 512; sc.height = 266; SPK.c = sc; SPK.tex = new THREE.CanvasTexture(sc); const sm = new THREE.Mesh(new THREE.PlaneGeometry(pw, pw*1064/2048), new THREE.MeshBasicMaterial({map:SPK.tex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending})); sm.position.copy(pl.position); sm.position.z -= .012; sm.rotation.y = Math.PI; sm.renderOrder = 7; sm.raycast = () => {}; scene.add(sm); }
+    { const sc = document.createElement('canvas'); sc.width = 512; sc.height = 375; SPK.c = sc; SPK.tex = new THREE.CanvasTexture(sc); const sm = new THREE.Mesh(new THREE.PlaneGeometry(pw, pw*1500/2048), new THREE.MeshBasicMaterial({map:SPK.tex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending})); sm.position.copy(pl.position); sm.position.z -= .012; sm.rotation.y = Math.PI; sm.renderOrder = 7; sm.raycast = () => {}; machine.add(sm); }
   }
 }
 function engrave(str){
   for(const {c, tex} of textCanvases){
     const g = c.getContext('2d'), W = c.width, H = c.height; g.clearRect(0, 0, W, H);
     const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
-    /* mặt trăng lưỡi liềm bằng kính trong suốt, to; chữ khắc nằm cạnh/trong lòng trăng */
-    const R = H*.47, ox = W*.30, oy = H*.5, ix = ox + R*.40, iy = oy - R*.05, ir = R*.84;
-    const circ = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI*2); };
-    g.save(); circ(ox, oy, R); g.clip(); g.beginPath(); g.arc(ox, oy, R + 4, 0, 7); g.arc(ix, iy, ir, 0, 7); g.closePath();
-    let gl = g.createLinearGradient(ox - R, oy - R, ox + R*.6, oy + R); gl.addColorStop(0, 'rgba(235,250,255,.40)'); gl.addColorStop(.5, 'rgba(190,225,245,.12)'); gl.addColorStop(1, 'rgba(225,245,255,.30)');
+    /* mặt trăng lưỡi liềm nằm ngửa (như cái nôi), kính trong suốt; chữ khắc nằm trong lòng trăng */
+    const ox = W*.5, oy = H*.50, rx = W*.47, ry = H*.44, ix = W*.5, iy = H*.30, irx = W*.40, iry = H*.40;
+    const ell = (x, y, a, b) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, Math.PI*2); };
+    g.save(); ell(ox, oy, rx, ry); g.clip(); g.beginPath(); g.ellipse(ox, oy, rx + 4, ry + 4, 0, 0, 7); g.ellipse(ix, iy, irx, iry, 0, 0, 7); g.closePath();
+    let gl = g.createLinearGradient(0, 0, W, H); gl.addColorStop(0, 'rgba(235,250,255,.38)'); gl.addColorStop(.5, 'rgba(190,225,245,.12)'); gl.addColorStop(1, 'rgba(225,245,255,.32)');
     g.fillStyle = gl; g.fill('evenodd');
-    g.lineWidth = 16; g.strokeStyle = 'rgba(245,252,255,.9)'; circ(ix, iy, ir); g.stroke();                 /* viền trong của lưỡi liềm */
-    g.lineWidth = 34; g.strokeStyle = 'rgba(255,255,255,.18)'; circ(ox, oy, R - 14); g.stroke();             /* quầng sáng mép ngoài */
+    g.lineWidth = 16; g.strokeStyle = 'rgba(245,252,255,.9)'; ell(ix, iy, irx, iry); g.stroke();                /* viền trong */
+    g.lineWidth = 36; g.strokeStyle = 'rgba(255,255,255,.16)'; ell(ox, oy, rx - 16, ry - 16); g.stroke();       /* quầng sáng mép ngoài */
     g.restore();
-    g.save(); g.beginPath(); g.rect(0, 0, W, H); g.arc(ix, iy, ir, 0, 7); g.clip('evenodd'); g.lineWidth = 12; g.strokeStyle = 'rgba(245,252,255,.92)'; circ(ox, oy, R); g.stroke(); g.restore();   /* viền ngoài */
-    g.save(); circ(ox, oy, R); g.clip(); g.beginPath(); g.arc(ox, oy, R + 4, 0, 7); g.arc(ix, iy, ir, 0, 7); g.closePath(); g.clip('evenodd');
-    g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.moveTo(ox - R*.95, oy - R*.2); g.quadraticCurveTo(ox - R*.8, oy - R*.8, ox - R*.1, oy - R*.95); g.quadraticCurveTo(ox - R*.6, oy - R*.6, ox - R*.78, oy - R*.2); g.fill(); g.restore();   /* vệt phản chiếu */
+    g.save(); g.beginPath(); g.rect(0, 0, W, H); g.ellipse(ix, iy, irx, iry, 0, 0, 7); g.clip('evenodd'); g.lineWidth = 12; g.strokeStyle = 'rgba(245,252,255,.92)'; ell(ox, oy, rx, ry); g.stroke(); g.restore();   /* viền ngoài */
+    g.save(); ell(ox, oy, rx, ry); g.clip(); g.beginPath(); g.ellipse(ox, oy, rx + 4, ry + 4, 0, 0, 7); g.ellipse(ix, iy, irx, iry, 0, 0, 7); g.closePath(); g.clip('evenodd');
+    g.fillStyle = 'rgba(255,255,255,.26)'; g.beginPath(); g.moveTo(W*.16, H*.60); g.quadraticCurveTo(W*.30, H*.88, W*.52, H*.90); g.quadraticCurveTo(W*.34, H*.84, W*.19, H*.58); g.fill(); g.restore();   /* vệt phản chiếu */
     /* tự xuống hàng: chọn cỡ chữ lớn nhất mà vẫn vừa bảng */
-    const TCX = W*.62, maxW = W*.5, maxH = H*.7, words = str.split(/\s+/).filter(Boolean); let size = 420, lines = [];
+    const TCX = W*.5, maxW = W*.66, maxH = H*.5, words = str.split(/\s+/).filter(Boolean); let size = 420, lines = [];
     for(; size > 60; size -= 6){
       g.font = `700 ${size}px "Dancing Script", cursive`; lines = []; let cur = '';
       for(const w of words){ const t = cur ? cur + ' ' + w : w; if(g.measureText(t).width <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; } }
       if(cur) lines.push(cur);
       if(lines.length*size*1.08 <= maxH && lines.every(l => g.measureText(l).width <= maxW)) break;
     }
-    const lh = size*1.08, y0 = H/2 - (lines.length - 1)*lh/2, dep = Math.max(10, size*.06);
+    const lh = size*1.08, y0 = H*.42 - (lines.length - 1)*lh/2, dep = Math.max(10, size*.06);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-    const mk = document.createElement('canvas'); mk.width = 512; mk.height = 266; const mg = mk.getContext('2d'); mg.scale(512/W, 266/H); mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillStyle = '#fff'; mg.font = `700 ${size}px "Dancing Script", cursive`;
+    const mk = document.createElement('canvas'); mk.width = 512; mk.height = 375; const mg = mk.getContext('2d'); mg.scale(512/W, 375/H); mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillStyle = '#fff'; mg.font = `700 ${size}px "Dancing Script", cursive`;
     lines.forEach((ln, k) => {
       const x = TCX, y = y0 + k*lh; g.font = `700 ${size}px "Dancing Script", cursive`; mg.fillText(ln, x, y);
       g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 26; g.shadowOffsetY = 14; g.fillStyle = '#5a3708'; g.fillText(ln, x + dep*.6, y + dep*.9); g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetY = 0;
       for(let d = Math.round(dep); d >= 1; d--){ const u = d/dep; g.fillStyle = `rgb(${Math.round(120 + 90*(1-u))},${Math.round(76 + 60*(1-u))},${Math.round(8 + 14*(1-u))})`; g.fillText(ln, x + d*.6, y + d*.9); }   /* thân chữ nổi dày */
-      const gr = g.createLinearGradient(0, y - size*.55, 0, y + size*.5); gr.addColorStop(0, '#fffbe0'); gr.addColorStop(.28, '#ffe27a'); gr.addColorStop(.52, '#e5a925'); gr.addColorStop(.74, '#fbe08a'); gr.addColorStop(1, '#a8680f');
+      const gr = g.createLinearGradient(0, y - size*.55, 0, y + size*.5); gr.addColorStop(0, '#ffe9a0'); gr.addColorStop(.3, '#f6bd2e'); gr.addColorStop(.55, '#d0861a'); gr.addColorStop(.78, '#f5c957'); gr.addColorStop(1, '#8d5508');
+      g.lineWidth = size*.045; g.strokeStyle = '#8a540a'; g.strokeText(ln, x, y);   /* viền dày như thân nút kẹo */
       g.fillStyle = gr; g.fillText(ln, x, y);
       g.lineWidth = Math.max(3, size*.016); g.strokeStyle = 'rgba(255,253,230,.95)'; g.strokeText(ln, x - 1, y - 2);
       g.lineWidth = Math.max(2, size*.008); g.strokeStyle = 'rgba(140,84,10,.55)'; g.strokeText(ln, x, y);
     });
+    { /* bóng kẹo: vệt trắng phía trên + ánh phản chiếu phía dưới, chỉ nằm trong thân chữ */
+      const tl = document.createElement('canvas'); tl.width = W; tl.height = H; const tg = tl.getContext('2d'); tg.textAlign = 'center'; tg.textBaseline = 'middle'; tg.font = `700 ${size}px "Dancing Script", cursive`; tg.fillStyle = '#fff';
+      lines.forEach((ln, k) => tg.fillText(ln, TCX, y0 + k*lh)); tg.globalCompositeOperation = 'source-atop';
+      lines.forEach((ln, k) => { const y = y0 + k*lh, t = tg.createLinearGradient(0, y - size*.5, 0, y + size*.02); t.addColorStop(0, 'rgba(255,255,255,.42)'); t.addColorStop(1, 'rgba(255,255,255,0)'); tg.fillStyle = t; tg.fillRect(0, y - size*.5, W, size*.52);
+        const b = tg.createLinearGradient(0, y + size*.18, 0, y + size*.42); b.addColorStop(0, 'rgba(255,255,255,0)'); b.addColorStop(1, 'rgba(255,240,190,.45)'); tg.fillStyle = b; tg.fillRect(0, y + size*.18, W, size*.26); });
+      g.drawImage(tl, 0, 0); }
     tex.needsUpdate = true;
-    const md = mg.getImageData(0, 0, 512, 266).data, pts = []; for(let q = 0; q < md.length; q += 16) if(md[q + 3] > 200) pts.push((q >> 2));
+    const md = mg.getImageData(0, 0, 512, 375).data, pts = []; for(let q = 0; q < md.length; q += 16) if(md[q + 3] > 200) pts.push((q >> 2));
     SPK.mask = mk; SPK.pts = pts;
   }
 }
 const SPK = {mask:null, pts:[], stars:[], t:0};
 function animSparkle(now){
-  if(!SPK.c || !SPK.mask || now - SPK.t < 55) return; SPK.t = now; const g = SPK.c.getContext('2d'), W = 512, H = 266; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
+  if(!SPK.c || !SPK.mask || now - SPK.t < 55) return; SPK.t = now; const g = SPK.c.getContext('2d'), W = 512, H = 375; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H);
   const ph = (now/2600) % 1.6 - .3, bx = ph*(W + 160) - 80;
   const gr = g.createLinearGradient(bx - 70, 0, bx + 70, H*.4); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.5, 'rgba(255,255,255,.95)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'destination-in'; g.drawImage(SPK.mask, 0, 0);   /* vệt sáng kim loại chạy qua chữ */
