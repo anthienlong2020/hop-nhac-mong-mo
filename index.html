@@ -52,6 +52,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .btn{min-height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);font:600 14px "Be Vietnam Pro",sans-serif;cursor:pointer}
 .btn.main{background:var(--rose);color:#2a0f1c;border-color:var(--rose)}
 #menuL button.on::after{content:"✓";font-weight:700}
+#menuL button.pk{justify-content:flex-start}
+#menuL button.pk i{width:22px;height:22px;border:2px solid var(--soft);border-radius:6px;flex:none;display:grid;place-items:center;font-style:normal;font-size:14px}
+#menuL button.pk.sel{background:rgba(255,120,120,.14)}
+#menuL button.pk.sel i{background:#ff6b7a;border-color:#ff6b7a;color:#fff}
+#menuL button.pk.sel i::after{content:"✓"}
+.pickf{display:flex;gap:6px;padding:8px 4px 0;border-top:1px solid var(--line);margin-top:6px}
+.pickf button{flex:1;min-height:42px;border:0;border-radius:10px;background:rgba(255,255,255,.1);color:var(--ink);font:600 14px "Be Vietnam Pro",sans-serif;cursor:pointer}
+.pickf button.del{background:#d93a4e;color:#fff}
+.pickf button:disabled{opacity:.45}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #engrave{position:absolute;left:12px;right:12px;bottom:10px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:12px;z-index:4}
 #engrave[hidden]{display:none}
@@ -398,14 +407,19 @@ function showObj(i, save = true){
     front = 1 - front; const s = objSpr[front]; s.material.map = t; s.material.needsUpdate = true; s.visible = true; fade = 0; fitObj(); });
   [i + 1, i - 1].forEach(k => { if(OBJS[(k + OBJS.length) % OBJS.length]) objTex((k + OBJS.length) % OBJS.length); }); // tải trước vật kế bên
 }
-function randomObj(){ if(OBJS.length < 2) return showObj(0); let k; do { k = Math.floor(Math.random()*OBJS.length); } while(k === curObj); showObj(k); }
+/* Ảnh/bài MẪU không xóa được khỏi máy chủ -> "xóa" = ẩn trên máy này (hiện lại được) */
+const HID = {o:new Set(JSON.parse(store.get('hideObj', '[]') || '[]')), s:new Set(JSON.parse(store.get('hideSong', '[]') || '[]'))};
+const saveHid = () => { store.set('hideObj', JSON.stringify([...HID.o])); store.set('hideSong', JSON.stringify([...HID.s])); };
+const objHidden = o => !o.blob && HID.o.has(o.file), songHidden = s => !s.user && HID.s.has(s.name);
+const visIdx = (A, hid) => A.map((t, i) => hid(t) ? -1 : i).filter(i => i >= 0);
+function randomObj(){ const V = visIdx(OBJS, objHidden); if(!V.length) return setNoObj(true); if(V.length < 2) return showObj(V[0]); let k; do { k = V[Math.floor(Math.random()*V.length)]; } while(k === curObj); showObj(k); }
 /* ---- Ảnh của người dùng: lưu trong trình duyệt (IndexedDB), tự tách nền nếu nền đơn sắc ---- */
 let BASEOBJS = [];
 const idb = () => new Promise((res, rej) => { const q = indexedDB.open('hnmm', 2); q.onupgradeneeded = () => { const d = q.result; if(!d.objectStoreNames.contains('imgs')) d.createObjectStore('imgs', {keyPath:'id'}); if(!d.objectStoreNames.contains('songs')) d.createObjectStore('songs', {keyPath:'id'}); }; q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
 const idbAll = async () => { try { const d = await idb(); return await new Promise(r => { const q = d.transaction('imgs').objectStore('imgs').getAll(); q.onsuccess = () => r(q.result || []); q.onerror = () => r([]); }); } catch(_){ return []; } };
 const idbPut = async rec => { try { const d = await idb(); d.transaction('imgs', 'readwrite').objectStore('imgs').put(rec); } catch(_){} };
 function buildObjMenu(){
-  $('objSel').innerHTML = '<option value="rand">🎲 Ngẫu nhiên</option>' + '<option value="none">🚫 Không ảnh (nghe nhạc, tiết kiệm pin)</option>' + OBJS.map((o, i) => `<option value="${i}">${o.blob ? '🖼 ' : ''}${o.name.replace(/</g, '&lt;')}</option>`).join('') + '<option value="add">➕ Thêm ảnh của bạn…</option>';
+  $('objSel').innerHTML = '<option value="rand">🎲 Ngẫu nhiên</option>' + '<option value="none">🚫 Không ảnh (nghe nhạc, tiết kiệm pin)</option>' + OBJS.map((o, i) => objHidden(o) ? '' : `<option value="${i}">${o.blob ? '🖼 ' : ''}${o.name.replace(/</g, '&lt;')}</option>`).join('') + '<option value="add">➕ Thêm ảnh của bạn…</option>' + '<option value="multi">☑ Chọn nhiều ảnh để xóa…</option>' + (HID.o.size ? '<option value="unhide">↺ Hiện lại ảnh mẫu đã xóa</option>' : '');
 }
 function cutout(img){
   const S = 1536, k = Math.min(1, S/Math.max(img.width, img.height)), w = Math.max(8, Math.round(img.width*k)), h = Math.max(8, Math.round(img.height*k));
@@ -457,7 +471,8 @@ const idbDel = async id => { try { const d = await idb(); d.transaction('imgs', 
 async function renameUser(i){
   const o = OBJS[i]; if(!o || !o.blob) return; const n = (prompt('Tên mới cho ảnh:', o.name) || '').trim(); if(!n) return;
   o.name = n.slice(0, 40); await idbPut({id:o.file.slice(5), name:o.name, blob:o.blob}); buildObjMenu(); $('objSel').value = String(curObj); closeMenu(); }
-async function deleteUser(i){
+async function deleteUser(i){ return delMany(true, [i]); }
+async function deleteUserOld(i){
   const o = OBJS[i]; if(!o || !o.blob) return; if(!confirm('Xóa ảnh "' + o.name + '" khỏi máy này?')) return;
   await idbDel(o.file.slice(5)); delete texCache[o.file]; const wasCur = i === curObj; OBJS.splice(i, 1);
   if(wasCur){ curObj = -1; buildObjMenu(); showObj(0); } else { if(i < curObj) curObj--; buildObjMenu(); $('objSel').value = String(curObj); store.set('obj', OBJS[curObj].file); }
@@ -467,7 +482,7 @@ async function initObjs(list){
   if(!BASEOBJS.length) BASEOBJS = FALLBACK.slice();
   const U = (await idbAll()).sort((a, b) => a.id < b.id ? -1 : 1).map(r => ({file:'user:' + r.id, name:r.name, blob:r.blob}));
   OBJS = BASEOBJS.concat(U); buildObjMenu();
-  const saved = store.get('obj', ''), k = OBJS.findIndex(o => o.file === saved);
+  const saved = store.get('obj', ''), k = OBJS.findIndex(o => o.file === saved && !objHidden(o));
   if(saved === 'none'){ curObj = 0; setNoObj(true, false); } else if(k >= 0) showObj(k, false); else randomObj();
 }
 fetch('vat/danh-sach.json', {cache:'no-cache'}).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(initObjs).catch(() => initObjs(FALLBACK));
@@ -477,11 +492,11 @@ var UA = null, UAn = null, UAurl = '', uaBuf = null, uaEma = [], uaLast = [];
 const NSONG0 = SONGS.length;
 const idbS = async (mode, fn) => { try { const d = await idb(); return await new Promise(r => { const st = d.transaction('songs', mode).objectStore('songs'), q = fn(st); if(q){ q.onsuccess = () => r(q.result); q.onerror = () => r(null); } else r(null); }); } catch(_){ return null; } };
 function buildSongMenu(){
-  $('songSel').innerHTML = '<option value="rand">🎲 Ngẫu nhiên</option>' + SONGS.map((t, i) => `<option value="${i}">${t.user ? '🎵 ' : ''}${t.name.replace(' (nhạc mẫu)', '').replace(/</g, '&lt;')}</option>`).join('') + '<option value="add">➕ Thêm bài của bạn…</option>';
+  $('songSel').innerHTML = '<option value="rand">🎲 Ngẫu nhiên</option>' + SONGS.map((t, i) => songHidden(t) ? '' : `<option value="${i}">${t.user ? '🎵 ' : ''}${t.name.replace(' (nhạc mẫu)', '').replace(/</g, '&lt;')}</option>`).join('') + '<option value="add">➕ Thêm bài của bạn…</option>' + '<option value="multi">☑ Chọn nhiều bài để xóa…</option>' + (HID.s.size ? '<option value="unhide">↺ Hiện lại bài mẫu đã xóa</option>' : '');
   $('songSel').value = String(curSong);
 }
 var songRand = false;
-function randomSong(){ if(SONGS.length < 2) return setSong(0); let k; do { k = Math.floor(Math.random()*SONGS.length); } while(k === curSong); setSong(k); }
+function randomSong(){ const V = visIdx(SONGS, songHidden); if(V.length < 2) return setSong(V[0] || 0); let k; do { k = V[Math.floor(Math.random()*V.length)]; } while(k === curSong); setSong(k); }
 function syncUA(){
   const S = SONGS[curSong]; if(!S || !S.user || !playing){ if(UA) UA.pause(); return; }
   initAudio();
@@ -508,7 +523,8 @@ songPicker.onchange = async () => { const fs = [...songPicker.files]; songPicker
 async function renameSong(i){
   const S = SONGS[i]; if(!S || !S.user) return; const n = (prompt('Tên mới cho bài nhạc:', S.name) || '').trim(); if(!n) return;
   S.name = n.slice(0, 40); await idbS('readwrite', st => st.put({id:S.id, name:S.name, blob:S.blob})); buildSongMenu(); closeMenu(); }
-async function deleteSong(i){
+async function deleteSong(i){ return delMany(false, [i]); }
+async function deleteSongOld(i){
   const S = SONGS[i]; if(!S || !S.user) return; if(!confirm('Xóa bài "' + S.name + '" khỏi máy này?')) return;
   await idbS('readwrite', st => st.delete(S.id)); const wasCur = i === curSong; if(wasCur && UA) UA.pause(); SONGS.splice(i, 1); if(UAurl === S.id) UAurl = '';
   if(wasCur){ curSong = -1; setSong(0); } else { if(i < curSong) curSong--; buildSongMenu(); }
@@ -516,6 +532,36 @@ async function deleteSong(i){
 (async () => { const U = ((await idbS('readonly', st => st.getAll())) || []).sort((a, b) => a.id < b.id ? -1 : 1); if(!U.length) return;
   for(const r of U) SONGS.push({name:r.name, user:true, id:r.id, blob:r.blob, bpm:96, loop:24, base:0, notes:[]}); buildSongMenu();
   const sv = store.get('song', ''); if(sv.startsWith('u:')){ const k = SONGS.findIndex(s => s.user && 'u:' + s.id === sv); if(k >= 0) setSong(k, false); } })();
+/* ---- Xóa nhiều mục một lúc (ảnh/bài của bạn: xóa khỏi máy; ảnh/bài mẫu: ẩn) ---- */
+async function delMany(isObj, idxs){
+  const A = isObj ? OBJS : SONGS, hid = isObj ? objHidden : songHidden, items = [...new Set(idxs)].map(i => A[i]).filter(Boolean); if(!items.length) return;
+  if(!isObj && visIdx(SONGS, songHidden).length - items.length < 1){ alert('Cần giữ lại ít nhất 1 bài nhạc.'); return; }
+  const what = isObj ? 'ảnh' : 'bài', msg = items.length === 1 ? 'Xóa ' + what + ' "' + items[0].name.replace(' (nhạc mẫu)', '') + '"?' : 'Xóa ' + items.length + ' ' + what + ' đã chọn?';
+  if(!confirm(msg + (items.some(t => !(t.blob)) ? '\n(' + what + ' mẫu chỉ được ẩn, chọn "Hiện lại" trong menu để lấy lại)' : ''))) return;
+  const cur = A[isObj ? curObj : curSong];
+  for(const t of items){
+    if(isObj){ if(t.blob){ await idbDel(t.file.slice(5)); delete texCache[t.file]; OBJS.splice(OBJS.indexOf(t), 1); } else HID.o.add(t.file); }
+    else { if(t.user){ await idbS('readwrite', st => st.delete(t.id)); if(UAurl === t.id) UAurl = ''; SONGS.splice(SONGS.indexOf(t), 1); } else HID.s.add(t.name); }
+  }
+  saveHid();
+  if(isObj){ const k = OBJS.indexOf(cur); if(k < 0 || objHidden(cur)){ curObj = -1; buildObjMenu(); if(!noObj) randomObj(); } else { curObj = k; buildObjMenu(); $('objSel').value = noObj ? 'none' : String(k); } }
+  else { const k = SONGS.indexOf(cur); if(k < 0 || songHidden(cur)){ if(UA) UA.pause(); curSong = -1; buildSongMenu(); setSong(visIdx(SONGS, songHidden)[0]); } else { curSong = k; buildSongMenu(); } }
+  closeMenu(); }
+function unhideAll(isObj){ (isObj ? HID.o : HID.s).clear(); saveHid(); if(isObj){ buildObjMenu(); $('objSel').value = noObj ? 'none' : String(curObj); } else buildSongMenu(); closeMenu(); }
+function openPick(id){
+  const isObj = id === 'bObj', A = isObj ? OBJS : SONGS, hid = isObj ? objHidden : songHidden, L = $('menuL'), chosen = new Set();
+  $('menuT').textContent = isObj ? 'CHỌN ẢNH ĐỂ XÓA' : 'CHỌN BÀI ĐỂ XÓA'; L.innerHTML = '';
+  const f = document.createElement('div'); f.className = 'pickf';
+  const bAll = document.createElement('button'), bDel = document.createElement('button'), bNo = document.createElement('button');
+  bAll.textContent = 'Chọn hết'; bNo.textContent = 'Hủy'; bDel.className = 'del';
+  const upd = () => { bDel.textContent = '🗑 Xóa (' + chosen.size + ')'; bDel.disabled = !chosen.size; };
+  A.forEach((t, i) => { if(hid(t)) return; const b = document.createElement('button'); b.className = 'pk';
+    const c = document.createElement('i'), n = document.createElement('span'); n.className = 'nm'; n.textContent = (t.blob ? (isObj ? '🖼 ' : '🎵 ') : '') + t.name.replace(' (nhạc mẫu)', ''); b.append(c, n);
+    b.onclick = () => { if(chosen.has(i)) chosen.delete(i); else chosen.add(i); b.classList.toggle('sel', chosen.has(i)); upd(); }; L.appendChild(b); });
+  bAll.onclick = () => { const bs = [...L.querySelectorAll('.pk')], all = chosen.size < bs.length; chosen.clear(); A.forEach((t, i) => { if(all && !hid(t)) chosen.add(i); }); bs.forEach(b => b.classList.toggle('sel', all)); upd(); };
+  bDel.onclick = () => delMany(isObj, [...chosen]); bNo.onclick = () => openMenu(id);
+  f.append(bAll, bDel, bNo); $('menu').appendChild(f); upd();
+}
 $('timerSel').value = String(timerSec); if($('timerSel').value !== String(timerSec)){ timerSec = 30; $('timerSel').value = '30'; }
 VOL = +store.get('vol', '1'); if(!(VOL >= 0 && VOL <= 1)) VOL = 1;
 $('timerSel').onchange = e => { timerSec = +e.target.value; objT0 = performance.now(); store.set('timer', String(timerSec)); };
@@ -810,7 +856,7 @@ buildSongMenu();
 $('songSel').onchange = e => { if(e.target.value === 'add'){ e.target.value = String(curSong); songPicker.click(); } else if(e.target.value === 'rand') { songRand = true; randomSong(); } else { songRand = false; setSong(+e.target.value); } };
 $('fxSel').innerHTML = FXN.map((n, i) => `<option value="${i}">${n}</option>`).join('');
 $('fxSel').onchange = e => { setFx(+e.target.value); store.set('fx', e.target.value); };
-{ const s = +store.get('song', '0'); setSong(SONGS[s] ? s : 0, false); const f = +store.get('fx', '1'), fv = FXN[f] ? f : 1; setFx(fv); $('fxSel').value = String(fv); }
+{ const s = +store.get('song', '0'); setSong(SONGS[s] && !songHidden(SONGS[s]) ? s : (visIdx(SONGS, songHidden)[0] || 0), false); const f = +store.get('fx', '1'), fv = FXN[f] ? f : 1; setFx(fv); $('fxSel').value = String(fv); }
 
 /* ---------- Chạm chọn bộ phận ---------- */
 let selected = null;
@@ -857,7 +903,7 @@ $('engForm').onsubmit = e => {
 /* ---------- Hàng nút icon ở đáy: bấm nút nào, danh sách của nút đó xổ lên ---------- */
 const MENUS = {bObj:['Vật pha lê', 'objSel'], bTimer:['Đổi vật ngẫu nhiên', 'timerSel'], bSong:['Bài nhạc', 'songSel'], bFx:['Hiệu ứng', 'fxSel'], bVol:['Âm lượng', 'volSel']};
 let menuOpen = null;
-function closeMenu(){ $('menu').hidden = true; menuOpen = null; document.querySelectorAll('.bar .ib').forEach(b => b.classList.remove('on')); }
+function closeMenu(){ $('menu').hidden = true; menuOpen = null; $('menu').querySelectorAll('.pickf').forEach(e => e.remove()); document.querySelectorAll('.bar .ib').forEach(b => b.classList.remove('on')); }
 function openMenu(id){
   if(menuOpen === id || downMenu === id){ downMenu = null; return closeMenu(); }
   closeMenu(); $('info').hidden = true; $('engrave').hidden = true; $('howto').hidden = true;
@@ -869,11 +915,11 @@ function openMenu(id){
     inp.oninput = () => { VOL = inp.value/100; lab.textContent = inp.value + '%'; store.set('vol', String(VOL)); if(typeof ac !== 'undefined' && ac && playing) master.gain.setTargetAtTime(.6*VOL, ac.currentTime, .03); };
     L.appendChild(r); }
   (id === 'bVol' ? [] : [...sel.options]).forEach(o => { const b = document.createElement('button'); b.textContent = o.textContent; if(o.value === sel.value) b.classList.add('on');
-    b.onclick = () => { sel.value = o.value; sel.dispatchEvent(new Event('change')); closeMenu(); };
+    b.onclick = () => { if(o.value === 'multi') return openPick(id); if(o.value === 'unhide') return unhideAll(id === 'bObj'); sel.value = o.value; sel.dispatchEvent(new Event('change')); closeMenu(); };
     const oi = /^\d+$/.test(o.value) ? (id === 'bObj' ? OBJS[+o.value] : id === 'bSong' ? SONGS[+o.value] : null) : null;
-    if(oi && oi.blob){ b.textContent = ''; const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = o.textContent; b.appendChild(nm);
+    if(oi){ b.textContent = ''; const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = o.textContent; b.appendChild(nm);
       const act = document.createElement('span'); act.className = 'act', rn = id === 'bObj' ? renameUser : renameSong, dl = id === 'bObj' ? deleteUser : deleteSong;
-      [['✎', 'Đổi tên', () => rn(+o.value)], ['🗑', 'Xóa', () => dl(+o.value)]].forEach(([ic, tt, fn]) => { const s = document.createElement('span'); s.textContent = ic; s.title = tt; s.setAttribute('role', 'button'); s.setAttribute('aria-label', tt);
+      (oi.blob ? [['✎', 'Đổi tên', () => rn(+o.value)], ['🗑', 'Xóa', () => dl(+o.value)]] : [['🗑', 'Xóa', () => dl(+o.value)]]).forEach(([ic, tt, fn]) => { const s = document.createElement('span'); s.textContent = ic; s.title = tt; s.setAttribute('role', 'button'); s.setAttribute('aria-label', tt);
         s.onclick = e => { e.stopPropagation(); fn(); }; act.appendChild(s); });
       b.appendChild(act); }
     L.appendChild(b); });
