@@ -561,13 +561,26 @@ function updateNotes(dt){
 }
 
 /* ---------- Hiệu ứng phủ cả hộp pha lê ---------- */
-const FXN = ['Không', 'Tuyết rơi', 'Mưa nhẹ', 'Sương khói', 'Lửa lò sưởi', 'Pháo hoa'];
+const FXN = ['Không', 'Tuyết rơi', 'Mưa nhẹ', 'Ánh sao lấp lánh', 'Ngọn lửa bập bùng', 'Pháo hoa muôn sắc', 'Lễ hội theo ngày'];
 let fxMode = 1;
+const rnd = (a, b) => a + Math.random()*(b - a);
 const fog = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64,64,0,64,64,64); gr.addColorStop(0,'rgba(255,255,255,.55)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0,0,128,128); return new THREE.CanvasTexture(c); })();
-const fxSnow = (() => { const N = 260, p = new Float32Array(N*3), v = [];
-  for(let i = 0; i < N; i++){ p[i*3] = (Math.random()-.5)*BW*.94; p[i*3+1] = FLT + Math.random()*BHF; p[i*3+2] = (Math.random()-.5)*BD*.94; v.push(.5 + Math.random()*.6); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-  const o = new THREE.Points(g, new THREE.PointsMaterial({map:spark, size:.3, color:0xffffff, transparent:true, depthWrite:false, opacity:.95})); o.renderOrder = 9; o.userData = {p, v, N}; scene.add(o); return o; })();
+/* ---- Tuyết: bông tuyết 6 cánh, nhiều kiểu và nhiều cỡ ---- */
+function flakeTex(kind){
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.translate(64, 64); g.lineCap = 'round'; g.strokeStyle = '#fff'; g.shadowColor = 'rgba(190,225,255,.9)'; g.shadowBlur = 6;
+  for(let i = 0; i < 6; i++){ g.save(); g.rotate(i*Math.PI/3); g.lineWidth = kind === 2 ? 5 : 4; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -52); g.stroke(); g.lineWidth = 3;
+    const br = kind === 0 ? [[-26, 15]] : kind === 1 ? [[-18, 12], [-34, 17]] : [[-30, 20]];
+    for(const [y, l] of br){ g.beginPath(); g.moveTo(0, y); g.lineTo(-l, y - l*.8); g.moveTo(0, y); g.lineTo(l, y - l*.8); g.stroke(); }
+    if(kind === 2){ g.beginPath(); g.arc(0, -52, 4, 0, 7); g.fillStyle = '#fff'; g.fill(); }
+    g.restore(); }
+  g.beginPath(); g.arc(0, 0, kind === 1 ? 7 : 5, 0, 7); g.fillStyle = '#fff'; g.fill(); return new THREE.CanvasTexture(c);
+}
+const fxSnow = (() => { const gp = new THREE.Group(), L = [], cfg = [[.26, 50, 0], [.34, 50, 1], [.5, 30, 2], [.62, 26, 0], [.86, 13, 1], [1.05, 10, 2]];
+  for(const [size, N, kind] of cfg){
+    const p = new Float32Array(N*3), v = []; for(let i = 0; i < N; i++){ p[i*3] = (Math.random()-.5)*BW*.94; p[i*3+1] = FLT + Math.random()*BHF; p[i*3+2] = (Math.random()-.5)*BD*.94; v.push(.35 + size*.35 + Math.random()*.4); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    const o = new THREE.Points(g, new THREE.PointsMaterial({map:flakeTex(kind), size, color:0xffffff, transparent:true, depthWrite:false, opacity:.92})); o.renderOrder = 9; o.frustumCulled = false; gp.add(o); L.push({o, p, v, N, size}); }
+  gp.userData = {L}; scene.add(gp); return gp; })();
 const fxRain = (() => { const N = 55, p = new Float32Array(N*6), v = [];
   for(let i = 0; i < N; i++){ const x = (Math.random()-.5)*BW*.94, y = FLT + Math.random()*BHF, z = (Math.random()-.5)*BD*.94; p.set([x,y,z,x,y-.28,z], i*6); v.push(3.2 + Math.random()*1.2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3));
@@ -575,53 +588,101 @@ const fxRain = (() => { const N = 55, p = new Float32Array(N*6), v = [];
 const fxSmoke = (() => { const gp = new THREE.Group(); const a = [];
   for(let i = 0; i < 22; i++){ const m = new THREE.SpriteMaterial({map:spark, transparent:true, depthWrite:false, opacity:0, color:0xcfd8e6}); const sp = new THREE.Sprite(m); sp.renderOrder = 8; gp.add(sp); a.push({sp, t:i/22, x:0, z:0, dx:0, s:1}); }
   gp.userData = {a}; scene.add(gp); return gp; })();
-const fxFire = (() => { const gp = new THREE.Group(); const a = [];
-  for(let i = 0; i < 14; i++){ const m = new THREE.SpriteMaterial({map:spark, color:0xff5a12, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, opacity:.6}); const sp = new THREE.Sprite(m); sp.renderOrder = 8; gp.add(sp); a.push({sp, t:Math.random(), x:-1.3 + 2.6*i/13, s:.6 + Math.random()*.5}); }
-  const bedTex = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(128,32,0,128,32,128); gr.addColorStop(0,'rgba(255,120,30,.9)'); gr.addColorStop(.5,'rgba(255,60,10,.4)'); gr.addColorStop(1,'rgba(255,40,0,0)'); g.fillStyle = gr; g.fillRect(0,0,256,64); return new THREE.CanvasTexture(c); })();
-  const bed = new THREE.Mesh(new THREE.PlaneGeometry(3.6, .9).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({map:bedTex, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false})); bed.position.y = FLT + .05; bed.renderOrder = 8; gp.add(bed);
-  const light = new THREE.PointLight(0xff6a1a, 1.2, 9); light.position.set(0, FLT + .8, 0); gp.add(light);
-  gp.userData = {a, light, bed}; scene.add(gp); return gp; })();
-const fxFW = (() => { const MAXP = 700, pos = new Float32Array(MAXP*3), col = new Float32Array(MAXP*3);
-  const P = []; for(let i = 0; i < MAXP; i++) P.push({a:false, vx:0, vy:0, vz:0, l:0, ml:1, r:1, g:1, b:1, rocket:false, ty:0});
+/* ---- Lửa bập bùng: thân lửa mềm + tia sáng chữ thập bay lên ---- */
+const fxFire = (() => { const gp = new THREE.Group(), body = [], sparks = [];
+  for(let i = 0; i < 46; i++){ const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:fog, color:0xff5a12, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, opacity:.5})); sp.renderOrder = 8; gp.add(sp); body.push({sp, t:Math.random(), x:rnd(-1, 1), s:rnd(.7, 1.3), ph:Math.random()*6.28}); }
+  for(let i = 0; i < 38; i++){ const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:spark, color:0xffc060, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, opacity:0})); sp.renderOrder = 9; gp.add(sp); sparks.push({sp, t:Math.random(), x:rnd(-1, 1), s:rnd(.6, 1.4), ph:Math.random()*6.28}); }
+  const light = new THREE.PointLight(0xff6a1a, 1.4, 11); light.position.set(0, FLT + 1, .9); gp.add(light);
+  gp.userData = {body, sparks, light}; scene.add(gp); return gp; })();
+/* ---- Pháo hoa muôn hình (sao, hoa, tim, vòng, liễu...) ---- */
+function mkFW(size, MAXP){
+  const pos = new Float32Array(MAXP*3), col = new Float32Array(MAXP*3), P = [];
+  for(let i = 0; i < MAXP; i++) P.push({a:false, vx:0, vy:0, vz:0, l:0, ml:1, r:1, g:1, b:1, rocket:false, ty:0, gr:2.4, dr:.985});
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const o = new THREE.Points(geo, new THREE.PointsMaterial({map:spark, size:.34, vertexColors:true, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending})); o.renderOrder = 9; o.frustumCulled = false;
-  o.userData = {MAXP, pos, col, P, cd:.3}; scene.add(o); return o; })();
-function fwSpawn(x, y, z, vx, vy, vz, l, r, g, b, rocket, ty){
-  const {MAXP, P, pos} = fxFW.userData;
-  for(let i = 0; i < MAXP; i++){ const q = P[i]; if(!q.a){ q.a = true; q.vx = vx; q.vy = vy; q.vz = vz; q.l = q.ml = l; q.r = r; q.g = g; q.b = b; q.rocket = !!rocket; q.ty = ty || 0; pos[i*3] = x; pos[i*3+1] = y; pos[i*3+2] = z; return i; } }
+  const o = new THREE.Points(geo, new THREE.PointsMaterial({map:spark, size, vertexColors:true, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending})); o.renderOrder = 9; o.frustumCulled = false;
+  o.userData = {MAXP, pos, col, P}; return o;
 }
+const fwS = mkFW(.46, 1100), fwB = mkFW(1.0, 260), fxFW = new THREE.Group(); fxFW.add(fwS, fwB); fxFW.userData = {cd:.4}; scene.add(fxFW);
+function fwSpawn(sys, x, y, z, vx, vy, vz, l, c, rocket, ty, gr, dr){
+  const {MAXP, P, pos} = sys.userData;
+  for(let i = 0; i < MAXP; i++){ const q = P[i]; if(!q.a){ q.a = true; q.vx = vx; q.vy = vy; q.vz = vz; q.l = q.ml = l; q.r = c.r; q.g = c.g; q.b = c.b; q.rocket = !!rocket; q.ty = ty || 0; q.gr = gr === undefined ? 2.4 : gr; q.dr = dr || .985; pos[i*3] = x; pos[i*3+1] = y; pos[i*3+2] = z; return; } }
+}
+const PAL = {
+  mix:[0xff4d6d, 0xffd166, 0x06d6a0, 0x4cc9f0, 0xc77dff, 0xff9e00, 0xffffff],
+  tet:[0xff2a2a, 0xffc400, 0xffe27a, 0xff7a00, 0xfff2b0],
+  love:[0xff4f8b, 0xff86b7, 0xff2a5f, 0xffc2d9, 0xffffff],
+  noel:[0xff3b3b, 0x2fd46a, 0xffffff, 0xffd447, 0x7fd8ff],
+  moon:[0xffd447, 0xffb12b, 0xfff0a0, 0xffffff, 0xffe27a],
+  nation:[0xff2a2a, 0xffd400, 0xffffff, 0xff7a00]
+};
+const col3 = h => new THREE.Color(h);
+const heartPts = (() => { const a = []; for(let i = 0; i < 90; i++){ const t = i/90*Math.PI*2; a.push([16*Math.pow(Math.sin(t), 3)/17, (13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t))/17]); } return a; })();
+const starPts = (() => { const v = [], a = []; for(let i = 0; i < 10; i++){ const r = i % 2 ? .42 : 1, t = Math.PI/2 + i*Math.PI/5; v.push([r*Math.cos(t), r*Math.sin(t)]); }
+  for(let i = 0; i < 10; i++){ const [x0, y0] = v[i], [x1, y1] = v[(i+1) % 10]; for(let k = 0; k < 7; k++) a.push([x0 + (x1 - x0)*k/7, y0 + (y1 - y0)*k/7]); } return a; })();
+function burst(x, y, z, th){
+  const pat = th.patterns[Math.floor(Math.random()*th.patterns.length)], pal = th.pal, c1 = col3(pal[Math.floor(Math.random()*pal.length)]), c2 = col3(pal[Math.floor(Math.random()*pal.length)]), sp0 = rnd(1.0, 1.8);
+  const shape = (pts, c, sp, l) => pts.forEach(([a, b]) => fwSpawn(fwS, x, y, z, a*sp, b*sp, rnd(-.25, .25), l, c, false, 0, .35, .992));
+  if(pat === 'sphere'){ for(let k = 0; k < 90; k++){ const t = Math.random()*TAU, p = Math.acos(2*Math.random() - 1), s = rnd(1.8, 3.4); fwSpawn(k < 12 ? fwB : fwS, x, y, z, Math.sin(p)*Math.cos(t)*s, Math.cos(p)*s, Math.sin(p)*Math.sin(t)*s, rnd(1.2, 2), k % 3 ? c1 : c2); } }
+  else if(pat === 'ring'){ for(let k = 0; k < 70; k++){ const t = k/70*TAU; fwSpawn(fwS, x, y, z, Math.cos(t)*sp0*1.5, Math.sin(t)*sp0*1.5, rnd(-.2, .2), 1.7, c1, false, 0, .6, .99); } for(let k = 0; k < 28; k++){ const t = k/28*TAU; fwSpawn(fwB, x, y, z, Math.cos(t)*sp0*.7, Math.sin(t)*sp0*.7, 0, 1.5, c2, false, 0, .6, .99); } }
+  else if(pat === 'heart'){ shape(heartPts, c1, sp0*1.5, 2.2); shape(heartPts.filter((_, i) => i % 2), col3(0xffffff), sp0*.8, 1.7); }
+  else if(pat === 'star'){ shape(starPts, c1, sp0*1.4, 2); for(let k = 0; k < 12; k++) fwSpawn(fwB, x, y, z, rnd(-.3, .3), rnd(-.3, .3), 0, 1.6, c2, false, 0, .4, .99); }
+  else if(pat === 'flower'){ const n = 5 + Math.floor(Math.random()*4);   // trăm hoa đua nở: cánh hoa nhiều kiểu
+    for(let k = 0; k < 120; k++){ const t = k/120*TAU, r = Math.abs(Math.cos(n*t/2)); fwSpawn(fwS, x, y, z, Math.cos(t)*r*sp0*1.6, Math.sin(t)*r*sp0*1.6, rnd(-.2, .2), 2, c1, false, 0, .4, .99); }
+    for(let k = 0; k < 30; k++){ const t = k/30*TAU, r = .35; fwSpawn(fwB, x, y, z, Math.cos(t)*r*sp0, Math.sin(t)*r*sp0, 0, 1.8, c2, false, 0, .3, .99); } }
+  else if(pat === 'willow'){ for(let k = 0; k < 70; k++){ const t = Math.random()*TAU, p = Math.acos(2*Math.random() - 1), s = rnd(1.2, 2.2); fwSpawn(fwS, x, y, z, Math.sin(p)*Math.cos(t)*s, Math.cos(p)*s + .6, Math.sin(p)*Math.sin(t)*s, rnd(2.2, 3.2), col3(0xffd27a), false, 0, 1.5, .975); } }
+  else if(pat === 'galaxy'){ for(let k = 0; k < 110; k++){ const t = k*.45, r = k/110; fwSpawn(k % 9 ? fwS : fwB, x, y, z, Math.cos(t)*r*sp0*1.7, Math.sin(t)*r*sp0*1.7, rnd(-.2, .2), 2.2, k % 2 ? c1 : c2, false, 0, .3, .992); } }
+}
+function festTheme(d){
+  d = d || new Date(); const m = d.getMonth() + 1, dd = d.getDate(); let lm = 0, ld = 0;
+  try { const p = new Intl.DateTimeFormat('en-u-ca-chinese', {month:'numeric', day:'numeric'}).formatToParts(d); lm = parseInt(p.find(x => x.type === 'month').value); ld = parseInt(p.find(x => x.type === 'day').value); } catch(_){}
+  if(lm === 1 && ld <= 7 || lm === 12 && ld >= 28) return {name:'Tết', pal:PAL.tet, patterns:['flower', 'flower', 'sphere', 'ring', 'star', 'willow']};
+  if(m === 2 && dd === 14 || m === 3 && dd === 8 || m === 10 && dd === 20 || m === 11 && dd === 20) return {name:'Yêu thương', pal:PAL.love, patterns:['heart', 'heart', 'heart', 'flower', 'ring']};
+  if(m === 12 && dd >= 20 && dd <= 26) return {name:'Giáng sinh', pal:PAL.noel, snow:true, patterns:['star', 'star', 'sphere', 'ring', 'galaxy']};
+  if(lm === 8 && ld >= 14 && ld <= 16) return {name:'Trung thu', pal:PAL.moon, patterns:['ring', 'ring', 'sphere', 'willow', 'galaxy']};
+  if(m === 9 && dd <= 3 || m === 4 && dd === 30 || m === 5 && dd === 1) return {name:'Quốc khánh', pal:PAL.nation, patterns:['star', 'star', 'sphere', 'ring']};
+  if(m === 1 && dd === 1 || m === 12 && dd === 31) return {name:'Năm mới', pal:PAL.mix, patterns:['sphere', 'flower', 'heart', 'star', 'galaxy', 'willow']};
+  return {name:'Muôn sắc', pal:PAL.mix, patterns:['sphere', 'flower', 'ring', 'star', 'heart', 'willow', 'galaxy']};
+}
+const FEST = festTheme(); FXN[6] = 'Lễ hội theo ngày (' + FEST.name + ')';
+const MIXTHEME = {name:'Muôn sắc', pal:PAL.mix, patterns:['sphere', 'flower', 'ring', 'star', 'heart', 'willow', 'galaxy']};
 function setFx(i){
-  fxMode = i; fxSnow.visible = i === 1; fxRain.visible = i === 2; fxSmoke.visible = i === 3; fxFire.visible = i === 4; fxFW.visible = i === 5;
+  fxMode = i; fxSnow.visible = i === 1 || (i === 6 && !!FEST.snow); fxRain.visible = i === 2; fxSmoke.visible = i === 3; fxFire.visible = i === 4; fxFW.visible = i === 5 || i === 6;
   document.querySelectorAll('#bx button').forEach(x => x.classList.toggle('on', +x.dataset.i === i));
 }
 const _c = new THREE.Color();
+function fwStep(sys, dt, th){
+  const {P, pos, col, MAXP} = sys.userData;
+  for(let i = 0; i < MAXP; i++){ const q = P[i]; if(!q.a){ col[i*3] = col[i*3+1] = col[i*3+2] = 0; pos[i*3+1] = -50; continue; }
+    pos[i*3] += q.vx*dt; pos[i*3+1] += q.vy*dt; pos[i*3+2] += q.vz*dt;
+    if(q.rocket){ fwSpawn(fwS, pos[i*3], pos[i*3+1], pos[i*3+2], rnd(-.15, .15), -.5, 0, .45, {r:.9, g:.7, b:.4}, false, 0, 1, .98);
+      if(pos[i*3+1] >= q.ty){ q.a = false; burst(pos[i*3], pos[i*3+1], pos[i*3+2], th); } }
+    else { q.vy -= q.gr*dt; q.vx *= q.dr; q.vz *= q.dr; q.vy *= q.dr; }
+    q.l -= dt; if(q.l <= 0){ q.a = false; continue; }
+    const f = Math.min(1, q.l/q.ml*1.6)*(.8 + .2*Math.sin(i*7.3 + q.l*30)); col[i*3] = q.r*f; col[i*3+1] = q.g*f; col[i*3+2] = q.b*f; }
+  sys.geometry.attributes.position.needsUpdate = true; sys.geometry.attributes.color.needsUpdate = true;
+}
 function updateFx(dt, now){
-  if(fxMode === 1){ const {p, v, N} = fxSnow.userData;
-    for(let i = 0; i < N; i++){ p[i*3+1] -= v[i]*dt; p[i*3] += Math.sin(now*.0007 + i)*.25*dt; if(p[i*3+1] < FLT + .1){ p[i*3+1] = FLT + BHF; p[i*3] = (Math.random()-.5)*BW*.94; p[i*3+2] = (Math.random()-.5)*BD*.94; } }
-    fxSnow.geometry.attributes.position.needsUpdate = true;
-  } else if(fxMode === 2){ const {p, v, N} = fxRain.userData;
+  if(fxSnow.visible){ for(const {o, p, v, N, size} of fxSnow.userData.L){
+      for(let i = 0; i < N; i++){ p[i*3+1] -= v[i]*dt; p[i*3] += Math.sin(now*.0007 + i)*(.2 + size*.25)*dt; if(p[i*3+1] < FLT + .1){ p[i*3+1] = FLT + BHF; p[i*3] = (Math.random()-.5)*BW*.94; p[i*3+2] = (Math.random()-.5)*BD*.94; } }
+      o.geometry.attributes.position.needsUpdate = true; } }
+  if(fxMode === 2){ const {p, v, N} = fxRain.userData;
     for(let i = 0; i < N; i++){ const d = v[i]*dt; p[i*6+1] -= d; p[i*6+4] -= d; if(p[i*6+4] < FLT + .05){ const x = (Math.random()-.5)*BW*.94, z = (Math.random()-.5)*BD*.94, y = FLT + BHF; p[i*6] = x; p[i*6+1] = y; p[i*6+2] = z; p[i*6+3] = x; p[i*6+4] = y - .28; p[i*6+5] = z; } }
     fxRain.geometry.attributes.position.needsUpdate = true;
   } else if(fxMode === 3){
     for(const o of fxSmoke.userData.a){ o.t += dt*.11; if(o.t > 1){ o.t = 0; o.x = (Math.random()-.5)*1.2; o.z = (Math.random()-.5)*.9; o.dx = (Math.random()-.5)*.9; o.s = .8 + Math.random()*.7; }
       const k = o.t; o.sp.position.set(o.x + o.dx*k + Math.sin(now*.0006 + o.s*7)*.35*k, FLT + .2 + k*8.5, o.z); const sc = (1.1 + k*3.6)*o.s; o.sp.scale.set(sc, sc, 1); o.sp.material.opacity = Math.sin(Math.min(1, k*1.15)*Math.PI)*.34; }
-  } else if(fxMode === 4){ const {a, light, bed} = fxFire.userData;
-    for(const o of a){ o.t += dt*(.9 + o.s); if(o.t > 1){ o.t = 0; o.s = .6 + Math.random()*.5; }
-      const k = o.t, sway = Math.sin(now*.008 + o.x*5)*.06*k; o.sp.position.set(o.x + sway, FLT + .08 + k*.75*o.s, Math.sin(o.x*3)*.12);
-      const sc = (1.15 - k*.85)*o.s*1.05; o.sp.scale.set(sc*.9, sc*1.5, 1); o.sp.material.opacity = .7*(1-k*k); o.sp.material.color.setHSL(.015 + .06*(1-k), 1, .45 + .12*(1-k)); }
-    light.intensity = 1.1 + .5*Math.sin(now*.017) + .25*Math.sin(now*.041); bed.material.opacity = .75 + .2*Math.sin(now*.013);
-  } else if(fxMode === 5){ const U = fxFW.userData, {P, pos, col, MAXP} = U;
-    U.cd -= dt; if(U.cd <= 0){ U.cd = .7 + Math.random()*.9; const ty = FLT + BHF*.45 + Math.random()*BHF*.4; _c.setHSL(Math.random(), 1, .65); fwSpawn((Math.random()-.5)*.8, FLT + .1, (Math.random()-.5)*.8, (Math.random()-.5)*.3, 8 + Math.random()*2, 0, 3, 1, .85, .5, true, ty); }
-    for(let i = 0; i < MAXP; i++){ const q = P[i]; if(!q.a){ col[i*3] = col[i*3+1] = col[i*3+2] = 0; pos[i*3+1] = -50; continue; }
-      pos[i*3] += q.vx*dt; pos[i*3+1] += q.vy*dt; pos[i*3+2] += q.vz*dt;
-      if(q.rocket){
-        fwSpawn(pos[i*3], pos[i*3+1], pos[i*3+2], 0, -.5, 0, .45, .9, .7, .4);
-        if(pos[i*3+1] >= q.ty){ q.a = false; const h = Math.random(); _c.setHSL(h, 1, .62); const n = 70; for(let k = 0; k < n; k++){ const th = Math.random()*TAU, ph = Math.acos(2*Math.random()-1), sp = 2.2 + Math.random()*1.4; fwSpawn(pos[i*3], pos[i*3+1], pos[i*3+2], Math.sin(ph)*Math.cos(th)*sp, Math.cos(ph)*sp, Math.sin(ph)*Math.sin(th)*sp, 1.3 + Math.random()*.8, _c.r, _c.g, _c.b); } }
-      } else { q.vy -= 2.4*dt; q.vx *= .985; q.vz *= .985; q.vy *= .985; }
-      q.l -= dt; if(q.l <= 0){ q.a = false; continue; }
-      const f = Math.min(1, q.l/q.ml*1.6); col[i*3] = q.r*f; col[i*3+1] = q.g*f; col[i*3+2] = q.b*f;
-    }
-    fxFW.geometry.attributes.position.needsUpdate = true; fxFW.geometry.attributes.color.needsUpdate = true;
+  } else if(fxMode === 4){ const {body, sparks, light} = fxFire.userData, fz = .95, fw = BW*.3;
+    for(const o of body){ o.t += dt*(.85 + o.s*.3); if(o.t > 1){ o.t = 0; o.x = rnd(-1, 1); o.s = rnd(.7, 1.3); }
+      const k = o.t, sway = Math.sin(now*.007 + o.ph)*.16*k + Math.sin(now*.019 + o.ph*2)*.05; o.sp.position.set(o.x*fw*(1 - k*.65) + sway, FLT + .1 + k*1.7*o.s, fz + Math.sin(o.ph)*.25);
+      const sc = (2.1 - k*1.5)*o.s; o.sp.scale.set(sc*.85, sc*1.6, 1); o.sp.material.opacity = .62*Math.pow(1 - k, 1.2); o.sp.material.color.setHSL(.015 + .075*(1 - k), 1, .5 + .1*(1 - k)); }
+    for(const o of sparks){ o.t += dt*(.55 + o.s*.35); if(o.t > 1){ o.t = 0; o.x = rnd(-1, 1); o.s = rnd(.6, 1.4); }
+      const k = o.t, sway = Math.sin(now*.006 + o.ph)*.3*k; o.sp.position.set(o.x*fw*(1 - k*.5) + sway, FLT + .2 + k*2.7*o.s, fz + Math.sin(o.ph*3)*.3);
+      const sc = (.16 + .3*o.s*(1 - k))*(.7 + .5*Math.sin(now*.03 + o.ph*9)); o.sp.scale.set(sc*2, sc*2, 1); o.sp.material.opacity = Math.max(0, (1 - k)*(.6 + .4*Math.sin(now*.025 + o.ph*5))); o.sp.material.color.setHSL(.07 + .05*(1 - k), 1, .6); }
+    light.intensity = 1.3 + .6*Math.sin(now*.017) + .3*Math.sin(now*.041);
+  } else if(fxMode === 5 || fxMode === 6){ const U = fxFW.userData, th = fxMode === 6 ? FEST : MIXTHEME;
+    U.cd -= dt; if(U.cd <= 0){ U.cd = rnd(.55, 1.3); const ty = FLT + BHF*rnd(.5, .85), c = col3(th.pal[Math.floor(Math.random()*th.pal.length)]);
+      fwSpawn(fwS, rnd(-.9, .9), FLT + .1, rnd(-.2, 1.4), rnd(-.3, .3), rnd(8, 10), 0, 3, {r:1, g:.85, b:.5}, true, ty, 0, 1); }
+    fwStep(fwS, dt, th); fwStep(fwB, dt, th);
   }
 }
 setFx(1);
