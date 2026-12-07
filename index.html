@@ -422,10 +422,10 @@ function cutout(img){
   const m = 6; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w-1, x1 + m); y1 = Math.min(h-1, y1 + m);
   const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height); return o;
 }
-const picker = document.createElement('input'); picker.type = 'file'; picker.accept = 'image/*'; picker.hidden = true; document.body.appendChild(picker);
+const picker = document.createElement('input'); picker.type = 'file'; picker.accept = 'image/*'; picker.multiple = true; picker.hidden = true; document.body.appendChild(picker);
 picker.onchange = async () => {
-  const f = picker.files[0]; picker.value = ''; if(!f) return;
-  try {
+  const fs = [...picker.files]; picker.value = ''; if(!fs.length) return;
+  for(const f of fs) try {
     const url = URL.createObjectURL(f), img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
     const cv = cutout(img), blob = await new Promise(r => cv.toBlob(r, 'image/webp', .9)), id = Date.now().toString(36);
     const n = OBJS.filter(o => o.blob).length + 1, rec = {id, name:'Ảnh của bạn ' + n, blob};
@@ -456,9 +456,10 @@ var UA = null, UAn = null, UAurl = '', uaBuf = null, uaEma = [], uaLast = [];
 const NSONG0 = SONGS.length;
 const idbS = async (mode, fn) => { try { const d = await idb(); return await new Promise(r => { const st = d.transaction('songs', mode).objectStore('songs'), q = fn(st); if(q){ q.onsuccess = () => r(q.result); q.onerror = () => r(null); } else r(null); }); } catch(_){ return null; } };
 function buildSongMenu(){
-  $('songSel').innerHTML = SONGS.map((t, i) => `<option value="${i}">${t.user ? '🎵 ' : ''}${t.name.replace(' (nhạc mẫu)', '').replace(/</g, '&lt;')}</option>`).join('') + '<option value="add">➕ Thêm bài của bạn…</option>';
+  $('songSel').innerHTML = '<option value="rand">🎲 Ngẫu nhiên</option>' + SONGS.map((t, i) => `<option value="${i}">${t.user ? '🎵 ' : ''}${t.name.replace(' (nhạc mẫu)', '').replace(/</g, '&lt;')}</option>`).join('') + '<option value="add">➕ Thêm bài của bạn…</option>';
   $('songSel').value = String(curSong);
 }
+function randomSong(){ if(SONGS.length < 2) return setSong(0); let k; do { k = Math.floor(Math.random()*SONGS.length); } while(k === curSong); setSong(k); }
 function syncUA(){
   const S = SONGS[curSong]; if(!S || !S.user || !playing){ if(UA) UA.pause(); return; }
   initAudio();
@@ -480,8 +481,8 @@ async function addSongFile(f){
   await idbS('readwrite', st => st.put({id, name, blob}));
   SONGS.push({name, user:true, id, blob, bpm:96, loop:24, base:0, notes:[]}); buildSongMenu(); setSong(SONGS.length - 1);
 }
-const songPicker = document.createElement('input'); songPicker.type = 'file'; songPicker.accept = 'audio/*,.mp3,.m4a,.wav,.ogg'; songPicker.hidden = true; document.body.appendChild(songPicker);
-songPicker.onchange = () => { const f = songPicker.files[0]; songPicker.value = ''; addSongFile(f); };
+const songPicker = document.createElement('input'); songPicker.type = 'file'; songPicker.accept = 'audio/*,.mp3,.m4a,.wav,.ogg'; songPicker.multiple = true; songPicker.hidden = true; document.body.appendChild(songPicker);
+songPicker.onchange = async () => { const fs = [...songPicker.files]; songPicker.value = ''; for(const f of fs) await addSongFile(f); };
 async function renameSong(i){
   const S = SONGS[i]; if(!S || !S.user) return; const n = (prompt('Tên mới cho bài nhạc:', S.name) || '').trim(); if(!n) return;
   S.name = n.slice(0, 40); await idbS('readwrite', st => st.put({id:S.id, name:S.name, blob:S.blob})); buildSongMenu(); closeMenu(); }
@@ -782,7 +783,7 @@ function setSong(i, save = true){
   $('songSel').value = String(i); if(save) store.set('song', S.user ? 'u:' + S.id : String(i)); syncUA();
 }
 buildSongMenu();
-$('songSel').onchange = e => { if(e.target.value === 'add'){ e.target.value = String(curSong); songPicker.click(); } else setSong(+e.target.value); };
+$('songSel').onchange = e => { if(e.target.value === 'add'){ e.target.value = String(curSong); songPicker.click(); } else if(e.target.value === 'rand') randomSong(); else setSong(+e.target.value); };
 $('fxSel').innerHTML = FXN.map((n, i) => `<option value="${i}">${n}</option>`).join('');
 $('fxSel').onchange = e => { setFx(+e.target.value); store.set('fx', e.target.value); };
 { const s = +store.get('song', '0'); setSong(SONGS[s] ? s : 0, false); const f = +store.get('fx', '1'), fv = FXN[f] ? f : 1; setFx(fv); $('fxSel').value = String(fv); }
