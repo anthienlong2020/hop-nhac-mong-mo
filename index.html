@@ -433,24 +433,31 @@ function buildText(){
     const al = k*Math.PI/2, c = document.createElement('canvas'); c.width = 2048; c.height = 1064; const side = k % 2 === 1;
     const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
     const m = new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false}); m.userData.base = 1; parts.text.mats.push(m);
-    const pw = 3.0;
-    const pl = add(parts.text, new THREE.PlaneGeometry(pw, pw*1064/2048), m, machine, false);
-    pl.position.set(0, PLH + (CY - PLH)/2 - .05, combZ - .62); pl.rotation.y = Math.PI; pl.renderOrder = 6;   /* chữ khắc trên mặt trước tấm lược */
+    const pw = 6.2;
+    const pl = add(parts.text, new THREE.PlaneGeometry(pw, pw*1064/2048), m, scene, false);
+    pl.position.set(0, SLAB + 1.65, -BD/2 + .45); pl.rotation.y = Math.PI; pl.renderOrder = 6;   /* chữ khắc trên mặt trước tấm lược */
     textMeshes.push(pl); textCanvases.push({c, tex});
-    { const sc = document.createElement('canvas'); sc.width = 512; sc.height = 266; SPK.c = sc; SPK.tex = new THREE.CanvasTexture(sc); const sm = new THREE.Mesh(new THREE.PlaneGeometry(pw, pw*1064/2048), new THREE.MeshBasicMaterial({map:SPK.tex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending})); sm.position.copy(pl.position); sm.position.z -= .012; sm.rotation.y = Math.PI; sm.renderOrder = 7; sm.raycast = () => {}; machine.add(sm); }
+    { const sc = document.createElement('canvas'); sc.width = 512; sc.height = 266; SPK.c = sc; SPK.tex = new THREE.CanvasTexture(sc); const sm = new THREE.Mesh(new THREE.PlaneGeometry(pw, pw*1064/2048), new THREE.MeshBasicMaterial({map:SPK.tex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending})); sm.position.copy(pl.position); sm.position.z -= .012; sm.rotation.y = Math.PI; sm.renderOrder = 7; sm.raycast = () => {}; scene.add(sm); }
   }
 }
 function engrave(str){
   for(const {c, tex} of textCanvases){
     const g = c.getContext('2d'), W = c.width, H = c.height; g.clearRect(0, 0, W, H);
     const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
-    /* bảng kính trong suốt: nhìn xuyên thấy phía sau, chỉ có vệt sáng, viền mảnh và góc phản chiếu */
-    rr(14, 14, W-28, H-28, 56); let gl = g.createLinearGradient(0, 0, W, H); gl.addColorStop(0, 'rgba(230,248,255,.20)'); gl.addColorStop(.5, 'rgba(200,230,245,.05)'); gl.addColorStop(1, 'rgba(230,248,255,.14)'); g.fillStyle = gl; g.fill();
-    g.save(); rr(14, 14, W-28, H-28, 56); g.clip(); g.fillStyle = 'rgba(255,255,255,.10)'; g.beginPath(); g.moveTo(W*.08, 0); g.lineTo(W*.30, 0); g.lineTo(W*.12, H); g.lineTo(-W*.10, H); g.closePath(); g.fill(); g.restore();
-    rr(14, 14, W-28, H-28, 56); g.lineWidth = 8; g.strokeStyle = 'rgba(235,250,255,.85)'; g.stroke();
-    rr(30, 30, W-60, H-60, 44); g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.35)'; g.stroke();
+    /* mặt trăng lưỡi liềm bằng kính trong suốt, to; chữ khắc nằm cạnh/trong lòng trăng */
+    const R = H*.47, ox = W*.30, oy = H*.5, ix = ox + R*.40, iy = oy - R*.05, ir = R*.84;
+    const circ = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI*2); };
+    g.save(); circ(ox, oy, R); g.clip(); g.beginPath(); g.arc(ox, oy, R + 4, 0, 7); g.arc(ix, iy, ir, 0, 7); g.closePath();
+    let gl = g.createLinearGradient(ox - R, oy - R, ox + R*.6, oy + R); gl.addColorStop(0, 'rgba(235,250,255,.40)'); gl.addColorStop(.5, 'rgba(190,225,245,.12)'); gl.addColorStop(1, 'rgba(225,245,255,.30)');
+    g.fillStyle = gl; g.fill('evenodd');
+    g.lineWidth = 16; g.strokeStyle = 'rgba(245,252,255,.9)'; circ(ix, iy, ir); g.stroke();                 /* viền trong của lưỡi liềm */
+    g.lineWidth = 34; g.strokeStyle = 'rgba(255,255,255,.18)'; circ(ox, oy, R - 14); g.stroke();             /* quầng sáng mép ngoài */
+    g.restore();
+    g.save(); g.beginPath(); g.rect(0, 0, W, H); g.arc(ix, iy, ir, 0, 7); g.clip('evenodd'); g.lineWidth = 12; g.strokeStyle = 'rgba(245,252,255,.92)'; circ(ox, oy, R); g.stroke(); g.restore();   /* viền ngoài */
+    g.save(); circ(ox, oy, R); g.clip(); g.beginPath(); g.arc(ox, oy, R + 4, 0, 7); g.arc(ix, iy, ir, 0, 7); g.closePath(); g.clip('evenodd');
+    g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.moveTo(ox - R*.95, oy - R*.2); g.quadraticCurveTo(ox - R*.8, oy - R*.8, ox - R*.1, oy - R*.95); g.quadraticCurveTo(ox - R*.6, oy - R*.6, ox - R*.78, oy - R*.2); g.fill(); g.restore();   /* vệt phản chiếu */
     /* tự xuống hàng: chọn cỡ chữ lớn nhất mà vẫn vừa bảng */
-    const maxW = W - 190, maxH = H - 170, words = str.split(/\s+/).filter(Boolean); let size = 420, lines = [];
+    const TCX = W*.62, maxW = W*.5, maxH = H*.7, words = str.split(/\s+/).filter(Boolean); let size = 420, lines = [];
     for(; size > 60; size -= 6){
       g.font = `700 ${size}px "Dancing Script", cursive`; lines = []; let cur = '';
       for(const w of words){ const t = cur ? cur + ' ' + w : w; if(g.measureText(t).width <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; } }
@@ -461,7 +468,7 @@ function engrave(str){
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const mk = document.createElement('canvas'); mk.width = 512; mk.height = 266; const mg = mk.getContext('2d'); mg.scale(512/W, 266/H); mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillStyle = '#fff'; mg.font = `700 ${size}px "Dancing Script", cursive`;
     lines.forEach((ln, k) => {
-      const x = W/2, y = y0 + k*lh; g.font = `700 ${size}px "Dancing Script", cursive`; mg.fillText(ln, x, y);
+      const x = TCX, y = y0 + k*lh; g.font = `700 ${size}px "Dancing Script", cursive`; mg.fillText(ln, x, y);
       g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 26; g.shadowOffsetY = 14; g.fillStyle = '#5a3708'; g.fillText(ln, x + dep*.6, y + dep*.9); g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetY = 0;
       for(let d = Math.round(dep); d >= 1; d--){ const u = d/dep; g.fillStyle = `rgb(${Math.round(120 + 90*(1-u))},${Math.round(76 + 60*(1-u))},${Math.round(8 + 14*(1-u))})`; g.fillText(ln, x + d*.6, y + d*.9); }   /* thân chữ nổi dày */
       const gr = g.createLinearGradient(0, y - size*.55, 0, y + size*.5); gr.addColorStop(0, '#fffbe0'); gr.addColorStop(.28, '#ffe27a'); gr.addColorStop(.52, '#e5a925'); gr.addColorStop(.74, '#fbe08a'); gr.addColorStop(1, '#a8680f');
