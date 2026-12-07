@@ -115,8 +115,8 @@ function resetView(){
   const bw = $('botv'), asp = bw.clientWidth / Math.max(1, bw.clientHeight);
   const t = Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
   const dir = new THREE.Vector3(-.52, .4, -.82).normalize();   // nhìn thẳng vào mặt trước tấm lược để thấy răng lược gảy
-  const r = .5*Math.hypot(BW, BD, BH), d = r/Math.min(t, t*asp)*.81;   // cả hộp pha lê nằm gọn trong khung, mọi góc xoay
-  controls.target.set(0, BH*.47, 0);
+  const r = .5*Math.hypot(BW*1.1, BD*.8, BH), d = r/Math.min(t, t*asp)*.74;   // cả hộp pha lê nằm gọn trong khung, mọi góc xoay
+  controls.target.set(0, BH*.5, 0);
   camera.position.copy(controls.target).addScaledVector(dir, d);
   controls.minDistance = d*.55; controls.maxDistance = d*2.2;
   controls.update();
@@ -167,7 +167,7 @@ part('box','Đế pha lê','Đế trong suốt, bo tròn mọi góc để nhìn 
 
 const rose = 0xf2c15a, ice = 0xe6b84a, gold = 0xffcf5c, mint = 0xf0c866; // tất cả bộ máy: vàng ánh kim
 
-const PLH = .8, WH = 4.8, Hb = 2.85, GAP = -.2, OBJ_H = 10.4, FL = .2, SLAB = .5;
+const PLH = .8, WH = 4.8, Hb = 2.85, GAP = -.2, OBJ_H = 10.4, FL = .42, SLAB = .6;
 let userBoxChange = false;
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64,64,4,64,64,64); gr.addColorStop(0,'rgba(255,190,225,.75)'); gr.addColorStop(.5,'rgba(190,225,255,.25)'); gr.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0,0,128,128); return new THREE.CanvasTexture(c); })();
 const glowMesh = new THREE.Mesh(new THREE.PlaneGeometry(10, 10).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({map:glowTex, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, opacity:.8}));
@@ -304,8 +304,7 @@ add(parts.frame, new THREE.CylinderGeometry(.04,.04,1.3,8).rotateZ(Math.PI/2).tr
 add(parts.frame, new THREE.BoxGeometry(.1, BY-PLH, .4).translate(1.6, PLH+(BY-PLH)/2, BZ), frameMat, machine);
 
 /* ---------- Đế pha lê bo tròn + bộ máy bên trong ---------- */
-let BW = 5.8, BD = 4.4; let fresRef = null;
-{ machine.scale.setScalar(.62); machine.position.set(0, 0, 0); machine.updateMatrixWorld(true); const s = new THREE.Box3().setFromObject(machine).getSize(new THREE.Vector3()); BW = s.x + .3; BD = s.z + .3; machine.scale.setScalar(1); }
+const BW = 5.8, BD = 4.4; let fresRef = null;
 const baseMat = glass(parts.box, 0xdcefff, .13, {depthWrite:false, roughness:.6, metalness:0, clearcoat:0, reflectivity:.1, envMapIntensity:.15});
 {
   const bev = .06, rr = .28, w = BW - 2*bev, d = BD - 2*bev, x0 = -w/2, y0 = -d/2, sh = new THREE.Shape();
@@ -319,28 +318,18 @@ const baseMat = glass(parts.box, 0xdcefff, .13, {depthWrite:false, roughness:.6,
     vertexShader:'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vN = normalize(normalMatrix*normal); vec4 mv = modelViewMatrix*vec4(position,1.); vV = -mv.xyz; vP = position; gl_Position = projectionMatrix*mv; }',
     fragmentShader:'uniform float uT; varying vec3 vN; varying vec3 vV; varying vec3 vP; vec3 hsv(float h){ return clamp(abs(mod(h*6.+vec3(0.,4.,2.),6.)-3.)-1.,0.,1.); } void main(){ float d = abs(dot(normalize(vN), normalize(vV))); float f = pow(1. - d, 2.2); float h = fract(f*1.3 + vP.x*.08 + vP.y*.12 + uT*.04); vec3 rb = mix(vec3(1.), hsv(h), .75); vec3 c = mix(vec3(.74,.88,1.), rb, .35 + .65*f); float sp = pow(max(0., sin((vP.x*1.7 + vP.y*2.3 + uT*.25))), 14.)*.18*f; gl_FragColor = vec4(c + sp, .05 + .6*f + sp); }'});
   fresRef = fres;
-  const base = add(parts.box, geo, fres, scene, false); base.renderOrder = 5; base.visible = false;
+  const base = add(parts.box, geo, fres, scene, false); base.renderOrder = 5;
   machine.position.set(0, 0, 0); machine.scale.setScalar(1); machine.updateMatrixWorld(true);
-  machine.scale.setScalar(.62); machine.updateMatrixWorld(true);
+  machine.scale.setScalar(.31); machine.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(machine), c = bb.getCenter(new THREE.Vector3());
   machine.position.set(-c.x, SLAB + .02 - bb.min.y, -c.z);
 }
 
 /* ---------- Hộp pha lê chữ nhật bao cả bộ máy và vật; vật đứng sát bộ máy ---------- */
 const MTOP = new THREE.Box3().setFromObject(machine).max.y;       // đỉnh bộ máy
-const FISH_MAX_H = BW*.44, FISH_MAX_W = BW*.76;
-const BH = MTOP + FISH_MAX_H + .2, BHF = BH - SLAB - .1, FLT = SLAB + .05;   // BH: cao hộp; BHF: cao khoảng trống để rơi hiệu ứng
-let fresBox;
-{
-  fresBox = fresRef.clone(); fresBox.uniforms = {uT:{value:0}}; fresBox.side = THREE.DoubleSide;
-  fresBox.fragmentShader = fresBox.fragmentShader.replace('gl_FragColor = vec4(c + sp, .05 + .6*f + sp);', 'gl_FragColor = vec4(mix(vec3(.8,.92,1.), c, .5) + sp*.5, (.03 + .34*f + sp*.5));'); fresBox.needsUpdate = true;
-  const g = new THREE.BoxGeometry(BW, BH, BD).translate(0, BH/2, 0);   // một khối liền từ chân đế đến nắp
-  const bx = new THREE.Mesh(g, fresBox); bx.renderOrder = 8; bx.raycast = () => {}; scene.add(bx);
-  const eg = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({color:0xdff6ff, transparent:true, opacity:.55}));
-  eg.renderOrder = 9; eg.raycast = () => {}; scene.add(eg);
-  const fl = new THREE.Mesh(new THREE.BoxGeometry(BW - .04, SLAB, BD - .04).translate(0, SLAB/2, 0), new THREE.MeshPhysicalMaterial({color:0xcfe8ff, transparent:true, opacity:.3, roughness:.2, metalness:0, clearcoat:1, depthWrite:false}));
-  fl.renderOrder = 4; fl.raycast = () => {}; scene.add(fl);   // phần chân đế dày hơn, cùng khối, không có gờ riêng
-}
+const FISH_MAX_H = BW*1.0, FISH_MAX_W = BW*1.12;
+const BH = MTOP + FISH_MAX_H*.9, BHF = BH - SLAB - .1, FLT = SLAB + .05;   // BH: cao hộp; BHF: cao khoảng trống để rơi hiệu ứng
+let fresBox = fresRef;   // không còn vách/mái kính: vật lơ lửng tự do trên đế cầu vồng
 /* ---------- Vật pha lê ---------- */
 const FALLBACK = [{file:'ca-heo.webp', name:'Cá heo pha lê'}, {file:'ca-voi.webp', name:'Cá voi lưng gù'}, {file:'ca-map.webp', name:'Cá mập pha lê'}];
 let OBJS = [], curObj = -1, objT0 = performance.now(), timerSec = +store.get('timer', '30');
@@ -676,22 +665,37 @@ function paintBtn(o){
   else g.stroke(new Path2D(ICP[ic]));
   g.restore(); o.tex.needsUpdate = true;
 }
-const BTNM = [], BW8 = BW/8*.92, BH8 = BW8*1.25;
+const BTNM = [], BR = Math.min(.36, BW/8*.5*.86);
+function paintBtn(o){
+  const g = o.c.getContext('2d'), S = 256, ic = o.def[3]; g.clearRect(0, 0, S, S);
+  g.fillStyle = o.lit ? '#fff' : 'rgba(255,255,255,.96)'; g.beginPath(); g.arc(S/2, S/2, S/2 - 6, 0, 7); g.fill();   // chấm trắng như số trên trái bida
+  g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 5; g.stroke();
+  g.save(); g.translate(S/2, S/2); g.scale(7.2, 7.2); g.translate(-12, -12);
+  g.lineCap = 'round'; g.lineJoin = 'round'; g.lineWidth = 2.4; g.strokeStyle = o.def[2]; g.fillStyle = o.def[2];
+  if(ic === 'play'){ if(o.playing){ g.fillRect(6.5, 5, 4, 14); g.fillRect(13.5, 5, 4, 14); } else { g.beginPath(); g.moveTo(7.5, 4.5); g.lineTo(19.5, 12); g.lineTo(7.5, 19.5); g.closePath(); g.fill(); } }
+  else g.stroke(new Path2D(ICP[ic]));
+  g.restore(); o.tex.needsUpdate = true;
+}
 BTN_DEF.forEach((def, i) => {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 320; const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(BW8, BH8), new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false}));
-  m.position.set((BW/2 - BW/16)*(1 - 2*i/7), SLAB/2, -BD/2 - .02); m.rotation.y = Math.PI; m.renderOrder = 11; m.userData.btn = def[0]; scene.add(m);
-  const o = {m, c, tex, def, lit:false, playing:false}; m.userData.o = o; BTNM.push(o); paintBtn(o);
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256; const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+  const grp = new THREE.Group(); grp.position.set((BW/2 - BW/16)*(1 - 2*i/7), SLAB/2, -BD/2 + .02); scene.add(grp);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(BR, 40, 28), new THREE.MeshPhysicalMaterial({color:new THREE.Color(def[1]).multiplyScalar(.38), roughness:.28, metalness:0, clearcoat:1, clearcoatRoughness:.1, emissive:def[2], emissiveIntensity:0}));
+  ball.scale.set(1, 1, .55); ball.rotation.y = Math.PI; grp.add(ball);
+  const dec = new THREE.Mesh(new THREE.CircleGeometry(BR*.62, 40), new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2}));
+  dec.position.z = -BR*.55 - .004; dec.rotation.y = Math.PI; grp.add(dec);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(BR*.94, BR*.05, 10, 48), new THREE.MeshStandardMaterial({color:0xe9eef2, metalness:.9, roughness:.25}));
+  rim.position.z = -.01; rim.scale.z = .5; grp.add(rim);
+  const o = {m:grp, ball, c, tex, def, lit:false, playing:false}; ball.userData.o = o; dec.userData.o = o; BTNM.push(o); paintBtn(o);
 });
 function paintPlay(on){ const o = BTNM.find(b => b.def[0] === 'play'); if(o){ o.playing = on; paintBtn(o); } }
 function btnHit(){
-  const h = ray.intersectObjects(BTNM.map(b => b.m), false)[0]; if(!h) return false;
-  const o = h.object.userData.o; o.m.scale.setScalar(.84); $(o.def[0]).click(); return true;
+  const h = ray.intersectObjects(BTNM.map(b => b.ball), false)[0]; if(!h) return false;
+  const o = h.object.userData.o; o.m.scale.setScalar(.82); $(o.def[0]).click(); return true;
 }
 function animBtns(){
   for(const o of BTNM){ const el = $(o.def[0]); o.m.visible = !el.hidden;
     const s = o.m.scale.x + (1 - o.m.scale.x)*.25; o.m.scale.setScalar(s);
-    const lit = el.classList.contains('on'); if(lit !== o.lit){ o.lit = lit; paintBtn(o); } }
+    const lit = el.classList.contains('on'); if(lit !== o.lit){ o.lit = lit; paintBtn(o); o.ball.material.emissiveIntensity = lit ? .6 : 0; } }
 }
 const scr = (x, y, z) => { const v = new THREE.Vector3(x, y, z).project(camera); return [(v.x*.5 + .5)*renderer.domElement.clientWidth, (-v.y*.5 + .5)*renderer.domElement.clientHeight]; };
 let lastTap = {t:0, x:0, y:0};
@@ -748,7 +752,7 @@ function frame(now){
   /* vật lơ lửng: trôi lên xuống, đổi vật ngẫu nhiên theo giờ đã chọn, chuyển cảnh mờ dần */
   if(timerSec > 0 && OBJS.length > 1 && now - objT0 > timerSec*1000) randomObj();
   fade = Math.min(1, fade + dt/.9);
-  const fy = MTOP - .4 + .06*(1 + Math.sin(now/900)) + .1*pulse;   // chỉ nhún lên, luôn chạm bộ máy
+  const fy = MTOP - .15 + .08*(1 + Math.sin(now/900)) + .12*pulse;   // chỉ nhún lên, luôn chạm bộ máy
   objSpr.forEach((s, k) => { const on = k === front; s.material.opacity = on ? fade : 1 - fade; s.visible = s.material.opacity > .01 && !!s.material.map; s.position.set(0, fy, 0); });
   updateFx(dt, now); updateEnergy(dt, now); updateNotes(dt);
   if(selected !== 'box'){ const bl = parts.box.lines; for(let k = 0; k < bl.length; k++) bl[k].color.setHSL((now*.00004 + k*.09) % 1, .55, .84); }
