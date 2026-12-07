@@ -391,7 +391,7 @@ function showObj(i, save = true){
 function randomObj(){ if(OBJS.length < 2) return showObj(0); let k; do { k = Math.floor(Math.random()*OBJS.length); } while(k === curObj); showObj(k); }
 /* ---- Ảnh của người dùng: lưu trong trình duyệt (IndexedDB), tự tách nền nếu nền đơn sắc ---- */
 let BASEOBJS = [];
-const idb = () => new Promise((res, rej) => { const q = indexedDB.open('hnmm', 1); q.onupgradeneeded = () => q.result.createObjectStore('imgs', {keyPath:'id'}); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+const idb = () => new Promise((res, rej) => { const q = indexedDB.open('hnmm', 2); q.onupgradeneeded = () => { const d = q.result; if(!d.objectStoreNames.contains('imgs')) d.createObjectStore('imgs', {keyPath:'id'}); if(!d.objectStoreNames.contains('songs')) d.createObjectStore('songs', {keyPath:'id'}); }; q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
 const idbAll = async () => { try { const d = await idb(); return await new Promise(r => { const q = d.transaction('imgs').objectStore('imgs').getAll(); q.onsuccess = () => r(q.result || []); q.onerror = () => r([]); }); } catch(_){ return []; } };
 const idbPut = async rec => { try { const d = await idb(); d.transaction('imgs', 'readwrite').objectStore('imgs').put(rec); } catch(_){} };
 function buildObjMenu(){
@@ -451,6 +451,48 @@ async function initObjs(list){
 }
 fetch('vat/danh-sach.json', {cache:'no-cache'}).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(initObjs).catch(() => initObjs(FALLBACK));
 $('objSel').onchange = e => { const v = e.target.value; if(v === 'add'){ e.target.value = String(Math.max(0, curObj)); picker.click(); } else if(v === 'rand') randomObj(); else showObj(+v); };
+/* ---- Bài nhạc của người dùng: lưu trong trình duyệt (IndexedDB 'songs'); cuộn lược gảy theo âm thanh thật ---- */
+var UA = null, UAn = null, UAurl = '', uaBuf = null, uaEma = [], uaLast = [];
+const NSONG0 = SONGS.length;
+const idbS = async (mode, fn) => { try { const d = await idb(); return await new Promise(r => { const st = d.transaction('songs', mode).objectStore('songs'), q = fn(st); if(q){ q.onsuccess = () => r(q.result); q.onerror = () => r(null); } else r(null); }); } catch(_){ return null; } };
+function buildSongMenu(){
+  $('songSel').innerHTML = SONGS.map((t, i) => `<option value="${i}">${t.user ? '🎵 ' : ''}${t.name.replace(' (nhạc mẫu)', '').replace(/</g, '&lt;')}</option>`).join('') + '<option value="add">➕ Thêm bài của bạn…</option>';
+  $('songSel').value = String(curSong);
+}
+function syncUA(){
+  const S = SONGS[curSong]; if(!S || !S.user || !playing){ if(UA) UA.pause(); return; }
+  initAudio();
+  if(!UA){ UA = new Audio(); UA.loop = true; const src = ac.createMediaElementSource(UA); UAn = ac.createAnalyser(); UAn.fftSize = 1024; UAn.smoothingTimeConstant = .35; src.connect(UAn); src.connect(master); uaBuf = new Uint8Array(UAn.frequencyBinCount); }
+  if(UAurl !== S.id){ UAurl = S.id; UA.src = URL.createObjectURL(S.blob); }
+  ac.resume && ac.resume(); UA.play().catch(() => {});
+}
+function uaPluck(now){   // mỗi răng lược nghe một dải tần; có "nhịp" mới ở dải đó thì răng gảy + nốt bay lên
+  if(!UAn || !UA || UA.paused) return; UAn.getByteFrequencyData(uaBuf); const hz = ac.sampleRate/UAn.fftSize; let fired = 0;
+  for(let i = 0; i < TOOTH; i++){
+    const b0 = Math.max(1, Math.round(180*Math.pow(4200/180, i/TOOTH)/hz)), b1 = Math.max(b0 + 1, Math.round(180*Math.pow(4200/180, (i + 1)/TOOTH)/hz)); let s = 0; for(let b = b0; b < b1; b++) s += uaBuf[b]; const e = s/(b1 - b0);
+    const m = uaEma[i] === undefined ? e : uaEma[i]; uaEma[i] = m + (e - m)*.07;
+    if(e - m > 24 && e > 70 && now - (uaLast[i] || 0) > 120 && fired < 3){ uaLast[i] = now; fired++; teeth[i].t = now; spawnNote(i); }
+  }
+}
+async function addSongFile(f){
+  if(!f) return; if(f.size > 20e6){ alert('Tệp nhạc lớn hơn 20MB, L chọn tệp nhẹ hơn nhé.'); return; }
+  const id = Date.now().toString(36), name = (f.name || 'Bài của bạn').replace(/\.[a-z0-9]+$/i, '').slice(0, 40), blob = new Blob([f], {type:f.type || 'audio/mpeg'});
+  await idbS('readwrite', st => st.put({id, name, blob}));
+  SONGS.push({name, user:true, id, blob, bpm:96, loop:24, base:0, notes:[]}); buildSongMenu(); setSong(SONGS.length - 1);
+}
+const songPicker = document.createElement('input'); songPicker.type = 'file'; songPicker.accept = 'audio/*,.mp3,.m4a,.wav,.ogg'; songPicker.hidden = true; document.body.appendChild(songPicker);
+songPicker.onchange = () => { const f = songPicker.files[0]; songPicker.value = ''; addSongFile(f); };
+async function renameSong(i){
+  const S = SONGS[i]; if(!S || !S.user) return; const n = (prompt('Tên mới cho bài nhạc:', S.name) || '').trim(); if(!n) return;
+  S.name = n.slice(0, 40); await idbS('readwrite', st => st.put({id:S.id, name:S.name, blob:S.blob})); buildSongMenu(); closeMenu(); }
+async function deleteSong(i){
+  const S = SONGS[i]; if(!S || !S.user) return; if(!confirm('Xóa bài "' + S.name + '" khỏi máy này?')) return;
+  await idbS('readwrite', st => st.delete(S.id)); const wasCur = i === curSong; if(wasCur && UA) UA.pause(); SONGS.splice(i, 1); if(UAurl === S.id) UAurl = '';
+  if(wasCur){ curSong = -1; setSong(0); } else { if(i < curSong) curSong--; buildSongMenu(); }
+  closeMenu(); }
+(async () => { const U = ((await idbS('readonly', st => st.getAll())) || []).sort((a, b) => a.id < b.id ? -1 : 1); if(!U.length) return;
+  for(const r of U) SONGS.push({name:r.name, user:true, id:r.id, blob:r.blob, bpm:96, loop:24, base:0, notes:[]}); buildSongMenu();
+  const sv = store.get('song', ''); if(sv.startsWith('u:')){ const k = SONGS.findIndex(s => s.user && 'u:' + s.id === sv); if(k >= 0) setSong(k, false); } })();
 $('timerSel').value = String(timerSec); if($('timerSel').value !== String(timerSec)){ timerSec = 30; $('timerSel').value = '30'; }
 $('timerSel').onchange = e => { timerSec = +e.target.value; objT0 = performance.now(); store.set('timer', String(timerSec)); };
 
@@ -731,15 +773,16 @@ function setPlay(on){
   } else if(ac){
     master.gain.setTargetAtTime(0, ac.currentTime, .05);
   }
+  syncUA();
 }
 $('play').onclick = () => setPlay(!playing);
 function setSong(i, save = true){
   curSong = i; const S = SONGS[i]; NOTES = S.notes; BPM = S.bpm; BPS = BPM/60; LOOP = S.loop; BASE = S.base; buildPins(); beat = 0;
   if(playing && ac){ startT = ac.currentTime + .08; startBeat = 0; scheduled = 0; lastVis = 0; windT = performance.now(); }
-  $('songSel').value = String(i); if(save) store.set('song', String(i));
+  $('songSel').value = String(i); if(save) store.set('song', S.user ? 'u:' + S.id : String(i)); syncUA();
 }
-$('songSel').innerHTML = SONGS.map((t, i) => `<option value="${i}">${t.name.replace(' (nhạc mẫu)', '')}</option>`).join('');
-$('songSel').onchange = e => setSong(+e.target.value);
+buildSongMenu();
+$('songSel').onchange = e => { if(e.target.value === 'add'){ e.target.value = String(curSong); songPicker.click(); } else setSong(+e.target.value); };
 $('fxSel').innerHTML = FXN.map((n, i) => `<option value="${i}">${n}</option>`).join('');
 $('fxSel').onchange = e => { setFx(+e.target.value); store.set('fx', e.target.value); };
 { const s = +store.get('song', '0'); setSong(SONGS[s] ? s : 0, false); const f = +store.get('fx', '1'), fv = FXN[f] ? f : 1; setFx(fv); $('fxSel').value = String(fv); }
@@ -798,10 +841,10 @@ function openMenu(id){
   const L = $('menuL'); L.innerHTML = '';
   [...sel.options].forEach(o => { const b = document.createElement('button'); b.textContent = o.textContent; if(o.value === sel.value) b.classList.add('on');
     b.onclick = () => { sel.value = o.value; sel.dispatchEvent(new Event('change')); closeMenu(); };
-    const oi = id === 'bObj' && /^\d+$/.test(o.value) ? OBJS[+o.value] : null;
+    const oi = /^\d+$/.test(o.value) ? (id === 'bObj' ? OBJS[+o.value] : id === 'bSong' ? SONGS[+o.value] : null) : null;
     if(oi && oi.blob){ b.textContent = ''; const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = o.textContent; b.appendChild(nm);
-      const act = document.createElement('span'); act.className = 'act';
-      [['✎', 'Đổi tên', () => renameUser(+o.value)], ['🗑', 'Xóa ảnh', () => deleteUser(+o.value)]].forEach(([ic, tt, fn]) => { const s = document.createElement('span'); s.textContent = ic; s.title = tt; s.setAttribute('role', 'button'); s.setAttribute('aria-label', tt);
+      const act = document.createElement('span'); act.className = 'act', rn = id === 'bObj' ? renameUser : renameSong, dl = id === 'bObj' ? deleteUser : deleteSong;
+      [['✎', 'Đổi tên', () => rn(+o.value)], ['🗑', 'Xóa', () => dl(+o.value)]].forEach(([ic, tt, fn]) => { const s = document.createElement('span'); s.textContent = ic; s.title = tt; s.setAttribute('role', 'button'); s.setAttribute('aria-label', tt);
         s.onclick = e => { e.stopPropagation(); fn(); }; act.appendChild(s); });
       b.appendChild(act); }
     L.appendChild(b); });
@@ -911,6 +954,7 @@ function frame(now){
     scheduled = Math.max(scheduled, horizon);
     eachNote(lastVis, beat, (t, i) => { teeth[i].t = now; spawnNote(i); });
     lastVis = beat;
+    if(SONGS[curSong].user) uaPluck(now);
   }
   const phi = TAU * beat / LOOP;
   cyl.rotation.x = phi;
