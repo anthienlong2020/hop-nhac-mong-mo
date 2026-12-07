@@ -333,7 +333,36 @@ const baseMat = glass(parts.box, 0xdcefff, .13, {depthWrite:false, roughness:.6,
 const MTOP = new THREE.Box3().setFromObject(machine).max.y;       // đỉnh bộ máy
 const FISH_MAX_H = BW*1.0, FISH_MAX_W = BW*1.12;
 const BH = MTOP + FISH_MAX_H*.9, BHF = BH - SLAB - .1, FLT = SLAB + .05;   // BH: cao hộp; BHF: cao khoảng trống để rơi hiệu ứng
-let fresBox = fresRef;   // không còn vách/mái kính: vật lơ lửng tự do trên đế cầu vồng
+let fresBox = fresRef.clone(); fresBox.uniforms = {uT:{value:0}}; fresBox.side = THREE.DoubleSide;
+fresBox.fragmentShader = fresBox.fragmentShader.replace('gl_FragColor = vec4(c + sp, .05 + .6*f + sp);', 'gl_FragColor = vec4(mix(vec3(.85,.94,1.), c, .55) + sp*.6, (.07 + .5*f + sp*.6));'); fresBox.needsUpdate = true;
+/* ---------- Mặt trăng lưỡi liềm pha lê 3D (thay khối chữ nhật đỡ lược): nửa đứng nửa ngồi, trái cao (đầu) phải thấp (chân) ---------- */
+const MOON = (() => {
+  const R = 1.75, th = THREE.MathUtils.degToRad(48), d = R*.5, ir = R*.8;                 // th: hướng miệng trăng (lên-phải)
+  const cx = d*Math.cos(th), cy = d*Math.sin(th), a = (R*R - ir*ir + d*d)/(2*d), al = Math.acos(a/R);
+  const pts = [], N = 64;
+  for(let i = 0; i <= N; i++){ const p = th + al + (2*Math.PI - 2*al)*i/N; pts.push(new THREE.Vector2(R*Math.cos(p), R*Math.sin(p))); }
+  const P2 = pts[pts.length - 1], P1 = pts[0], a1 = Math.atan2(P1.y - cy, P1.x - cx);
+  let a2 = Math.atan2(P2.y - cy, P2.x - cx), dl = ((a1 - a2) % (2*Math.PI) + 2*Math.PI) % (2*Math.PI); const mid = a2 + dl/2, toward = Math.cos(mid - (th + Math.PI)) > 0;
+  if(!toward) dl = dl - 2*Math.PI;
+  for(let i = 1; i < N; i++){ const p = a2 + dl*i/N; pts.push(new THREE.Vector2(cx + ir*Math.cos(p), cy + ir*Math.sin(p))); }
+  const shape = new THREE.Shape(pts), dep = .62, bev = .14;
+  const geo = new THREE.ExtrudeGeometry(shape, {depth:dep, bevelEnabled:true, bevelThickness:bev, bevelSize:bev, bevelSegments:8, curveSegments:12}); geo.translate(0, 0, -dep/2);
+  const grp = new THREE.Group(); grp.rotation.y = Math.PI;                                // nhìn từ -z: +x của hình = bên phải người xem
+  const mesh = new THREE.Mesh(geo, fresBox); mesh.renderOrder = 8; mesh.raycast = () => {}; grp.add(mesh);
+  const eg = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), new THREE.LineBasicMaterial({color:0xeaf8ff, transparent:true, opacity:.6})); eg.renderOrder = 9; eg.raycast = () => {}; grp.add(eg);
+  grp.position.set(-.1, SLAB + R*.98, -1.0); scene.add(grp);
+  /* lấp lánh: các ngôi sao nhỏ nhấp nháy trên thân trăng */
+  const sc = document.createElement('canvas'); sc.width = sc.height = 64; const g = sc.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#fff'; g.beginPath(); g.moveTo(32, 0); g.quadraticCurveTo(32, 32, 64, 32); g.quadraticCurveTo(32, 32, 32, 64); g.quadraticCurveTo(32, 32, 0, 32); g.quadraticCurveTo(32, 32, 32, 0); g.fill();
+  const stex = new THREE.CanvasTexture(sc), sp = [];
+  for(let i = 0; i < 26; i++){
+    const on = Math.random() < .6, p = th + al + Math.random()*(2*Math.PI - 2*al), r = on ? R : ir, ox = on ? 0 : cx, oy = on ? 0 : cy; const q = on ? p : (a2 + dl*Math.random());
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({map:stex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, opacity:0}));
+    s.position.set(ox + r*Math.cos(q), oy + r*Math.sin(q), (Math.random() < .5 ? -1 : 1)*(dep/2 + bev)); s.renderOrder = 10; s.userData = {ph:Math.random()*6.28, sp:.8 + Math.random()*1.6, sz:.16 + Math.random()*.22}; grp.add(s); sp.push(s);
+  }
+  return {grp, sp, R, th};
+})();
+function animMoon(now){ for(const s of MOON.sp){ const k = Math.max(0, Math.sin(now*.001*s.userData.sp*2 + s.userData.ph)); s.material.opacity = k*k; s.scale.setScalar(s.userData.sz*(.5 + k)); } }
 /* ---------- Vật pha lê ---------- */
 const FALLBACK = [{file:'ca-heo.webp', name:'Cá heo pha lê'}, {file:'ca-voi.webp', name:'Cá voi lưng gù'}, {file:'ca-map.webp', name:'Cá mập pha lê'}];
 let OBJS = [], curObj = -1, objT0 = performance.now(), timerSec = +store.get('timer', '30');
@@ -433,38 +462,26 @@ function buildText(){
     const al = k*Math.PI/2, c = document.createElement('canvas'); c.width = 2048; c.height = 1500; const side = k % 2 === 1;
     const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
     const m = new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false}); m.userData.base = 1; parts.text.mats.push(m);
-    const pw = 8.4;
-    const pl = add(parts.text, new THREE.PlaneGeometry(pw, pw*1500/2048), m, machine, false);
-    pl.position.set(0, PLH + 2.6, combZ - .62); pl.rotation.y = Math.PI; pl.renderOrder = 6;   /* chữ khắc trên mặt trước tấm lược */
+    const pw = 3.6;
+    const pl = add(parts.text, new THREE.PlaneGeometry(pw, pw*1500/2048), m, scene, false);
+    pl.position.set(-.25, SLAB + 2.05, -1.62); pl.rotation.y = Math.PI; pl.renderOrder = 6;   /* chữ khắc trên mặt trước tấm lược */
     textMeshes.push(pl); textCanvases.push({c, tex});
-    { const sc = document.createElement('canvas'); sc.width = 512; sc.height = 375; SPK.c = sc; SPK.tex = new THREE.CanvasTexture(sc); const sm = new THREE.Mesh(new THREE.PlaneGeometry(pw, pw*1500/2048), new THREE.MeshBasicMaterial({map:SPK.tex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending})); sm.position.copy(pl.position); sm.position.z -= .012; sm.rotation.y = Math.PI; sm.renderOrder = 7; sm.raycast = () => {}; machine.add(sm); }
+    { const sc = document.createElement('canvas'); sc.width = 512; sc.height = 375; SPK.c = sc; SPK.tex = new THREE.CanvasTexture(sc); const sm = new THREE.Mesh(new THREE.PlaneGeometry(pw, pw*1500/2048), new THREE.MeshBasicMaterial({map:SPK.tex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending})); sm.position.copy(pl.position); sm.position.z -= .012; sm.rotation.y = Math.PI; sm.renderOrder = 7; sm.raycast = () => {}; scene.add(sm); }
   }
 }
 function engrave(str){
   for(const {c, tex} of textCanvases){
     const g = c.getContext('2d'), W = c.width, H = c.height; g.clearRect(0, 0, W, H);
     const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
-    /* mặt trăng lưỡi liềm nằm ngửa (như cái nôi), kính trong suốt; chữ khắc nằm trong lòng trăng */
-    const ox = W*.5, oy = H*.50, rx = W*.47, ry = H*.44, ix = W*.5, iy = H*.30, irx = W*.40, iry = H*.40;
-    const ell = (x, y, a, b) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, Math.PI*2); };
-    g.save(); ell(ox, oy, rx, ry); g.clip(); g.beginPath(); g.ellipse(ox, oy, rx + 4, ry + 4, 0, 0, 7); g.ellipse(ix, iy, irx, iry, 0, 0, 7); g.closePath();
-    let gl = g.createLinearGradient(0, 0, W, H); gl.addColorStop(0, 'rgba(235,250,255,.38)'); gl.addColorStop(.5, 'rgba(190,225,245,.12)'); gl.addColorStop(1, 'rgba(225,245,255,.32)');
-    g.fillStyle = gl; g.fill('evenodd');
-    g.lineWidth = 16; g.strokeStyle = 'rgba(245,252,255,.9)'; ell(ix, iy, irx, iry); g.stroke();                /* viền trong */
-    g.lineWidth = 36; g.strokeStyle = 'rgba(255,255,255,.16)'; ell(ox, oy, rx - 16, ry - 16); g.stroke();       /* quầng sáng mép ngoài */
-    g.restore();
-    g.save(); g.beginPath(); g.rect(0, 0, W, H); g.ellipse(ix, iy, irx, iry, 0, 0, 7); g.clip('evenodd'); g.lineWidth = 12; g.strokeStyle = 'rgba(245,252,255,.92)'; ell(ox, oy, rx, ry); g.stroke(); g.restore();   /* viền ngoài */
-    g.save(); ell(ox, oy, rx, ry); g.clip(); g.beginPath(); g.ellipse(ox, oy, rx + 4, ry + 4, 0, 0, 7); g.ellipse(ix, iy, irx, iry, 0, 0, 7); g.closePath(); g.clip('evenodd');
-    g.fillStyle = 'rgba(255,255,255,.26)'; g.beginPath(); g.moveTo(W*.16, H*.60); g.quadraticCurveTo(W*.30, H*.88, W*.52, H*.90); g.quadraticCurveTo(W*.34, H*.84, W*.19, H*.58); g.fill(); g.restore();   /* vệt phản chiếu */
     /* tự xuống hàng: chọn cỡ chữ lớn nhất mà vẫn vừa bảng */
-    const TCX = W*.5, maxW = W*.66, maxH = H*.5, words = str.split(/\s+/).filter(Boolean); let size = 420, lines = [];
+    const TCX = W*.5, maxW = W*.78, maxH = H*.55, words = str.split(/\s+/).filter(Boolean); let size = 420, lines = [];
     for(; size > 60; size -= 6){
       g.font = `700 ${size}px "Dancing Script", cursive`; lines = []; let cur = '';
       for(const w of words){ const t = cur ? cur + ' ' + w : w; if(g.measureText(t).width <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; } }
       if(cur) lines.push(cur);
       if(lines.length*size*1.08 <= maxH && lines.every(l => g.measureText(l).width <= maxW)) break;
     }
-    const lh = size*1.08, y0 = H*.42 - (lines.length - 1)*lh/2, dep = Math.max(10, size*.06);
+    const lh = size*1.08, y0 = H*.5 - (lines.length - 1)*lh/2, dep = Math.max(10, size*.06);
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     const mk = document.createElement('canvas'); mk.width = 512; mk.height = 375; const mg = mk.getContext('2d'); mg.scale(512/W, 375/H); mg.textAlign = 'center'; mg.textBaseline = 'middle'; mg.fillStyle = '#fff'; mg.font = `700 ${size}px "Dancing Script", cursive`;
     lines.forEach((ln, k) => {
@@ -857,7 +874,7 @@ function frame(now){
   if(selected !== 'box'){ const bl = parts.box.lines; for(let k = 0; k < bl.length; k++) bl[k].color.setHSL((now*.00004 + k*.09) % 1, .55, .84); }
   glowMesh.material.opacity = .65 + .2*Math.sin(now/1100);
   orbit.position.set(Math.cos(now*.0004)*7, 4.5 + Math.sin(now*.0003)*2, Math.sin(now*.0004)*7);
-  controls.update(); animBtns(); animSparkle(now);
+  controls.update(); animBtns(); animSparkle(now); animMoon(now);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
