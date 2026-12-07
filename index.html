@@ -181,9 +181,9 @@ const machine = new THREE.Group(); machine.position.set(-.7, 0, -.2); scene.add(
 const plate = add(parts.frame, new THREE.BoxGeometry(5.6, .06, 5.4), glass(parts.frame, ice, .25), machine, true); plate.position.set(.8, PLH+.03, .6);
 
 /* Trục gai */
-const CY = 2.6, CR = .55, CL = 3.2;
+const CY = 2.6, CR = .55, CL = 4.0;
 let BPM = 84, BPS = BPM/60, LOOP = 24, BASE = 0;
-const TOOTH = 20, toothX = i => -1.43 + i*.15;
+const TOOTH = 26, toothX = i => -1.875 + i*.15;
 const LULLABY = [ // [nhịp, răng] — giai điệu ru tự soạn, 8 ô nhịp 3/4
  [0,9],[1,11],[2,12],[3,11],[4.5,9],[5,7],[6,10],[7,12],[8,14],[9,13],[10,12],[11,11],
  [12,9],[13,12],[14,14],[15,12],[16,11],[17,10],[18,8],[19,11],[20,8],[21,7],[22,9],[23,11],
@@ -459,13 +459,14 @@ function buildSongMenu(){
   $('songSel').innerHTML = '<option value="rand">🎲 Ngẫu nhiên</option>' + SONGS.map((t, i) => `<option value="${i}">${t.user ? '🎵 ' : ''}${t.name.replace(' (nhạc mẫu)', '').replace(/</g, '&lt;')}</option>`).join('') + '<option value="add">➕ Thêm bài của bạn…</option>';
   $('songSel').value = String(curSong);
 }
+var songRand = false;
 function randomSong(){ if(SONGS.length < 2) return setSong(0); let k; do { k = Math.floor(Math.random()*SONGS.length); } while(k === curSong); setSong(k); }
 function syncUA(){
   const S = SONGS[curSong]; if(!S || !S.user || !playing){ if(UA) UA.pause(); return; }
   initAudio();
-  if(!UA){ UA = new Audio(); UA.loop = true; const src = ac.createMediaElementSource(UA); UAn = ac.createAnalyser(); UAn.fftSize = 1024; UAn.smoothingTimeConstant = .35; src.connect(UAn); src.connect(master); uaBuf = new Uint8Array(UAn.frequencyBinCount); }
+  if(!UA){ UA = new Audio(); UA.onended = () => { if(songRand) randomSong(); }; const src = ac.createMediaElementSource(UA); UAn = ac.createAnalyser(); UAn.fftSize = 1024; UAn.smoothingTimeConstant = .35; src.connect(UAn); src.connect(master); uaBuf = new Uint8Array(UAn.frequencyBinCount); }
   if(UAurl !== S.id){ UAurl = S.id; UA.src = URL.createObjectURL(S.blob); }
-  ac.resume && ac.resume(); UA.play().catch(() => {});
+  UA.loop = !songRand; ac.resume && ac.resume(); UA.play().catch(() => {});
 }
 function uaPluck(now){   // mỗi răng lược nghe một dải tần; có "nhịp" mới ở dải đó thì răng gảy + nốt bay lên
   if(!UAn || !UA || UA.paused) return; UAn.getByteFrequencyData(uaBuf); const hz = ac.sampleRate/UAn.fftSize; let fired = 0;
@@ -778,12 +779,13 @@ function setPlay(on){
 }
 $('play').onclick = () => setPlay(!playing);
 function setSong(i, save = true){
-  curSong = i; const S = SONGS[i]; NOTES = S.notes; BPM = S.bpm; BPS = BPM/60; LOOP = S.loop; BASE = S.base; buildPins(); beat = 0;
+  curSong = i; const S = SONGS[i]; if(S.span === undefined) S.span = S.notes.reduce((m, n) => Math.max(m, n[1] + 1), 1);
+  const PD = Math.max(0, Math.floor((TOOTH - S.span)/2)); NOTES = S.notes.map(n => [n[0], n[1] + PD].concat(n.slice(2))); BPM = S.bpm; BPS = BPM/60; LOOP = S.loop; BASE = S.base - PD; buildPins(); beat = 0;
   if(playing && ac){ startT = ac.currentTime + .08; startBeat = 0; scheduled = 0; lastVis = 0; windT = performance.now(); }
   $('songSel').value = String(i); if(save) store.set('song', S.user ? 'u:' + S.id : String(i)); syncUA();
 }
 buildSongMenu();
-$('songSel').onchange = e => { if(e.target.value === 'add'){ e.target.value = String(curSong); songPicker.click(); } else if(e.target.value === 'rand') randomSong(); else setSong(+e.target.value); };
+$('songSel').onchange = e => { if(e.target.value === 'add'){ e.target.value = String(curSong); songPicker.click(); } else if(e.target.value === 'rand') { songRand = true; randomSong(); } else { songRand = false; setSong(+e.target.value); } };
 $('fxSel').innerHTML = FXN.map((n, i) => `<option value="${i}">${n}</option>`).join('');
 $('fxSel').onchange = e => { setFx(+e.target.value); store.set('fx', e.target.value); };
 { const s = +store.get('song', '0'); setSong(SONGS[s] ? s : 0, false); const f = +store.get('fx', '1'), fv = FXN[f] ? f : 1; setFx(fv); $('fxSel').value = String(fv); }
@@ -955,7 +957,7 @@ function frame(now){
     scheduled = Math.max(scheduled, horizon);
     eachNote(lastVis, beat, (t, i) => { teeth[i].t = now; spawnNote(i); });
     lastVis = beat;
-    if(SONGS[curSong].user) uaPluck(now);
+    if(SONGS[curSong].user) uaPluck(now); else if(songRand && beat >= LOOP) randomSong();
   }
   const phi = TAU * beat / LOOP;
   cyl.rotation.x = phi;
