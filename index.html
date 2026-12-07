@@ -40,6 +40,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #menuT{font-size:12px;color:var(--soft);font-weight:600;padding:0 8px 6px;letter-spacing:.03em}
 #menuL{overflow-y:auto;display:grid;gap:2px}
 #menuL button{min-height:46px;border:0;border-radius:10px;background:none;color:var(--ink);font:500 15px "Be Vietnam Pro",sans-serif;text-align:left;padding:0 12px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#menuL .nm{flex:1;text-align:left}
+#menuL .act{display:flex;gap:2px;margin-left:auto}
+#menuL .act span{width:40px;height:40px;display:grid;place-items:center;border-radius:10px;font-size:18px}
+#menuL .act span:active{background:rgba(255,255,255,.14)}
 #menuL button.on{background:rgba(255,158,196,.18);color:var(--rose)}
 #playIco{fill:currentColor}
 .btn{min-height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);font:600 14px "Be Vietnam Pro",sans-serif;cursor:pointer}
@@ -364,12 +368,14 @@ function buildObjMenu(){
   $('objSel').innerHTML = '<option value="rand">🎲 Ngẫu nhiên</option>' + OBJS.map((o, i) => `<option value="${i}">${o.blob ? '🖼 ' : ''}${o.name.replace(/</g, '&lt;')}</option>`).join('') + '<option value="add">➕ Thêm ảnh của bạn…</option>';
 }
 function cutout(img){
-  const S = 768, k = Math.min(1, S/Math.max(img.width, img.height)), w = Math.max(8, Math.round(img.width*k)), h = Math.max(8, Math.round(img.height*k));
+  const S = 1024, k = Math.min(1, S/Math.max(img.width, img.height)), w = Math.max(8, Math.round(img.width*k)), h = Math.max(8, Math.round(img.height*k));
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', {willReadFrequently:true}); g.drawImage(img, 0, 0, w, h);
   const D = g.getImageData(0, 0, w, h), px = D.data, A = new Float32Array(w*h).fill(1);
   const bd = []; for(let x = 0; x < w; x++){ bd.push(x, (h-1)*w + x); } for(let y = 0; y < h; y++){ bd.push(y*w, y*w + w - 1); }
-  const med = ch => { const a = bd.map(q => px[q*4 + ch]).sort((u, v) => u - v); return a[a.length >> 1]; }, mr = med(0), mg = med(1), mb = med(2);
-  const near = (q, tol) => Math.hypot(px[q*4] - mr, px[q*4+1] - mg, px[q*4+2] - mb) < tol;
+  const lum = q => px[q*4] + px[q*4+1] + px[q*4+2], sb = bd.slice().sort((u, v) => lum(u) - lum(v));
+  const cen = arr => { const m = ch => { const a = arr.map(q => px[q*4 + ch]).sort((u, v) => u - v); return a[a.length >> 1]; }; return [m(0), m(1), m(2)]; };
+  const C1 = cen(sb.slice(0, sb.length >> 1)), C2 = cen(sb.slice(sb.length >> 1));   // 2 màu nền (nền ô vuông caro hoặc đơn sắc)
+  const near = (q, tol) => Math.min(Math.hypot(px[q*4] - C1[0], px[q*4+1] - C1[1], px[q*4+2] - C1[2]), Math.hypot(px[q*4] - C2[0], px[q*4+1] - C2[1], px[q*4+2] - C2[2])) < tol;
   const okShare = bd.filter(q => near(q, 46)).length / bd.length;
   if(okShare > .8){                       // nền gần đơn sắc: loại nền bằng loang từ viền
     const seen = new Uint8Array(w*h), st = []; for(const q of bd) if(near(q, 52) && !seen[q]){ seen[q] = 1; st.push(q); }
@@ -396,6 +402,15 @@ picker.onchange = async () => {
     await idbPut(rec); OBJS.push({file:'user:' + id, name:rec.name, blob}); buildObjMenu(); showObj(OBJS.length - 1);
   } catch(_){ $('objSel').value = String(curObj); }
 };
+const idbDel = async id => { try { const d = await idb(); d.transaction('imgs', 'readwrite').objectStore('imgs').delete(id); } catch(_){} };
+async function renameUser(i){
+  const o = OBJS[i]; if(!o || !o.blob) return; const n = (prompt('Tên mới cho ảnh:', o.name) || '').trim(); if(!n) return;
+  o.name = n.slice(0, 40); await idbPut({id:o.file.slice(5), name:o.name, blob:o.blob}); buildObjMenu(); $('objSel').value = String(curObj); closeMenu(); }
+async function deleteUser(i){
+  const o = OBJS[i]; if(!o || !o.blob) return; if(!confirm('Xóa ảnh "' + o.name + '" khỏi máy này?')) return;
+  await idbDel(o.file.slice(5)); delete texCache[o.file]; const wasCur = i === curObj; OBJS.splice(i, 1);
+  if(wasCur){ curObj = -1; buildObjMenu(); showObj(0); } else { if(i < curObj) curObj--; buildObjMenu(); $('objSel').value = String(curObj); store.set('obj', OBJS[curObj].file); }
+  closeMenu(); }
 async function initObjs(list){
   BASEOBJS = list.filter(o => o && o.file).map(o => ({file:o.file, name:o.name || o.file.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ')}));
   if(!BASEOBJS.length) BASEOBJS = FALLBACK.slice();
@@ -672,7 +687,14 @@ function openMenu(id){
   $('menuT').textContent = title.toUpperCase();
   const L = $('menuL'); L.innerHTML = '';
   [...sel.options].forEach(o => { const b = document.createElement('button'); b.textContent = o.textContent; if(o.value === sel.value) b.classList.add('on');
-    b.onclick = () => { sel.value = o.value; sel.dispatchEvent(new Event('change')); closeMenu(); }; L.appendChild(b); });
+    b.onclick = () => { sel.value = o.value; sel.dispatchEvent(new Event('change')); closeMenu(); };
+    const oi = id === 'bObj' && /^\d+$/.test(o.value) ? OBJS[+o.value] : null;
+    if(oi && oi.blob){ b.textContent = ''; const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = o.textContent; b.appendChild(nm);
+      const act = document.createElement('span'); act.className = 'act';
+      [['✎', 'Đổi tên', () => renameUser(+o.value)], ['🗑', 'Xóa ảnh', () => deleteUser(+o.value)]].forEach(([ic, tt, fn]) => { const s = document.createElement('span'); s.textContent = ic; s.title = tt; s.setAttribute('role', 'button'); s.setAttribute('aria-label', tt);
+        s.onclick = e => { e.stopPropagation(); fn(); }; act.appendChild(s); });
+      b.appendChild(act); }
+    L.appendChild(b); });
   { const H = renderer.domElement.clientHeight, top = scr(0, SLAB, -BD/2)[1]; $('menu').style.bottom = Math.max(8, H - top + 14) + 'px'; $('menu').style.maxHeight = Math.max(140, top - 24) + 'px'; }
   $('menu').hidden = false; const on = L.querySelector('.on'); if(on) on.scrollIntoView({block:'center'});
 }
