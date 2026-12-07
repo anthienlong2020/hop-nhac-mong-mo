@@ -30,19 +30,24 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #info h2{margin:0 36px 4px 0;font-size:17px;line-height:1.25;color:var(--rose)}
 #info p{margin:0;font-size:14px;line-height:1.45;color:#d8e8ec}
 #info .x{position:absolute;right:4px;top:4px;width:40px;height:40px;border:0;background:none;color:var(--soft);font-size:24px;cursor:pointer;border-radius:10px}
-.dock{flex:none;padding:8px max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-bottom));display:grid;gap:8px;background:rgba(5,14,18,.92);border-top:1px solid var(--line)}
-.sel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.sel label{display:grid;gap:2px;font-size:11px;color:var(--soft);font-weight:600;letter-spacing:.02em}
-.sel select{width:100%;min-height:40px;font:500 14px "Be Vietnam Pro",sans-serif;padding:0 8px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--ink)}
-.sel option{background:#10262e;color:#fff}
-.row{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr;gap:6px}
-.row .btn{font-size:13px;padding:0 4px}.row .btn.main{font-size:14px}
-#howto{position:absolute;left:12px;right:12px;bottom:10px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:12px 40px 12px 14px;font-size:14px;line-height:1.45;z-index:5}
-#howto[hidden]{display:none}
-#howto button{position:absolute;right:4px;top:4px;width:40px;height:40px;border:0;background:none;color:var(--soft);font-size:24px;cursor:pointer}
-.btn{min-height:46px;padding:0 8px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);font:600 14px "Be Vietnam Pro",sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center;line-height:1.2}
-.btn.main{background:var(--rose);color:#2a0f1c;border-color:var(--rose);font-size:15px}
-.btn svg{width:18px;height:18px;fill:currentColor}
+.dock{flex:none;padding:6px max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-bottom));background:rgba(5,14,18,.94);border-top:1px solid var(--line);position:relative;z-index:6}
+.hid{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.bar{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.ib{height:48px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0}
+.ib svg{width:24px;height:24px}
+.ib.on{background:rgba(255,158,196,.22);border-color:var(--rose);color:var(--rose)}
+.ib.main{background:var(--rose);color:#2a0f1c;border-color:var(--rose)}
+.ib.main svg{width:26px;height:26px}
+#menu{position:absolute;left:10px;right:10px;bottom:calc(var(--dockh,60px) + 8px);z-index:7;background:rgba(10,26,32,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:16px;padding:10px 8px 8px;box-shadow:0 12px 40px rgba(0,0,0,.5);max-height:56%;display:flex;flex-direction:column}
+#menu[hidden]{display:none}
+#menuT{font-size:12px;color:var(--soft);font-weight:600;padding:0 8px 6px;letter-spacing:.03em}
+#menuL{overflow-y:auto;display:grid;gap:2px}
+#menuL button{min-height:46px;border:0;border-radius:10px;background:none;color:var(--ink);font:500 15px "Be Vietnam Pro",sans-serif;text-align:left;padding:0 12px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#menuL button.on{background:rgba(255,158,196,.18);color:var(--rose)}
+#playIco{fill:currentColor}
+.btn{min-height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);font:600 14px "Be Vietnam Pro",sans-serif;cursor:pointer}
+.btn.main{background:var(--rose);color:#2a0f1c;border-color:var(--rose)}
+#menuL button.on::after{content:"✓";font-weight:700}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #engrave{position:absolute;left:12px;right:12px;bottom:10px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:12px;z-index:4}
 #engrave[hidden]{display:none}
@@ -64,24 +69,27 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <aside id="info" hidden aria-live="polite"><button class="x" id="infoClose" aria-label="Đóng">×</button><h2 id="infoT"></h2><p id="infoD"></p></aside>
     <div id="howto" hidden><button id="howtoX" aria-label="Đóng">×</button><span id="howtoT"></span></div>
     <div id="engrave" hidden>
-      <label for="engText">Lời chúc khắc quanh đế (hiện cả 4 phía)</label>
+      <label for="engText">Lời chúc khắc nổi trên bảng vàng (tự xuống hàng)</label>
       <form id="engForm"><input id="engText" maxlength="42" autocomplete="off"><button class="btn main" style="min-width:0;padding:0 14px">Khắc</button></form>
     </div>
   </section>
+  <div id="menu" hidden role="listbox"><div id="menuT"></div><div id="menuL"></div></div>
   <div class="dock">
-    <div class="sel">
-      <label>Vật pha lê<select id="objSel"></select></label>
-      <label>Đổi vật ngẫu nhiên<select id="timerSel">
-        <option value="0">Tắt (giữ nguyên)</option><option value="5">Mỗi 5 giây</option><option value="30">Mỗi 30 giây</option><option value="60">Mỗi 60 giây</option><option value="300">Mỗi 5 phút</option>
-      </select></label>
-      <label>Bài nhạc<select id="songSel"></select></label>
-      <label>Hiệu ứng<select id="fxSel"></select></label>
+    <div class="hid">
+      <select id="objSel"></select>
+      <select id="timerSel"><option value="0">Tắt (giữ nguyên)</option><option value="5">Mỗi 5 giây</option><option value="30">Mỗi 30 giây</option><option value="60">Mỗi 60 giây</option><option value="300">Mỗi 5 phút</option></select>
+      <select id="songSel"></select>
+      <select id="fxSel"></select>
     </div>
-    <div class="row">
-      <button class="btn main" id="play"><svg viewBox="0 0 24 24" id="playIco"><path d="M7 4l13 8-13 8z"/></svg><span id="playTxt">Phát nhạc</span></button>
-      <button class="btn" id="engBtn">Chữ khắc</button>
-      <button class="btn" id="resetBtn">Góc đầu</button>
-      <button class="btn" id="installBtn">Cài app</button>
+    <div class="bar">
+      <button class="ib" id="bObj" aria-label="Chọn vật pha lê" title="Chọn vật pha lê"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></g></svg></button>
+      <button class="ib" id="bTimer" aria-label="Đổi vật ngẫu nhiên theo giờ" title="Đổi vật ngẫu nhiên theo giờ"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.7 1.7M9.5 3h5M12 3v3"/></g></svg></button>
+      <button class="ib" id="bSong" aria-label="Chọn bài nhạc" title="Chọn bài nhạc"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17.5V5.5l10-2v12"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></g></svg></button>
+      <button class="ib" id="bFx" aria-label="Chọn hiệu ứng" title="Chọn hiệu ứng"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></g></svg></button>
+      <button class="ib main" id="play" aria-label="Phát nhạc" title="Phát nhạc"><svg viewBox="0 0 24 24" id="playIco"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg><span id="playTxt" class="hid">Phát nhạc</span></button>
+      <button class="ib" id="engBtn" aria-label="Chữ khắc" title="Chữ khắc"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z"/><path d="M14.5 7.5l3 3"/></g></svg></button>
+      <button class="ib" id="resetBtn" aria-label="Góc nhìn đầu" title="Góc nhìn đầu"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12C5.5 7.5 8.5 5.5 12 5.5s6.5 2 8.5 6.5c-2 4.5-5 6.5-8.5 6.5S5.5 16.5 3.5 12z"/><circle cx="12" cy="12" r="2.8"/></g></svg></button>
+      <button class="ib" id="installBtn" aria-label="Cài app ra màn hình chính" title="Cài app ra màn hình chính"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></g></svg></button>
     </div>
   </div>
 </div>
@@ -381,24 +389,39 @@ const textCanvases = [], textMeshes = [];
 function buildText(){
   parts.text.mats.length = 0;
   for(let k = 0; k < 1; k++){
-    const al = k*Math.PI/2, c = document.createElement('canvas'); c.width = 2048; c.height = 320; const side = k % 2 === 1;
+    const al = k*Math.PI/2, c = document.createElement('canvas'); c.width = 2048; c.height = 1064; const side = k % 2 === 1;
     const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
     const m = new THREE.MeshBasicMaterial({map:tex, transparent:true, depthWrite:false}); m.userData.base = 1; parts.text.mats.push(m);
     const pw = 3.0;
-    const pl = add(parts.text, new THREE.PlaneGeometry(pw, pw*176/2048), m, machine, false);
+    const pl = add(parts.text, new THREE.PlaneGeometry(pw, pw*1064/2048), m, machine, false);
     pl.position.set(0, PLH + (CY - PLH)/2 - .05, combZ - .62); pl.rotation.y = Math.PI; pl.renderOrder = 6;   /* chữ khắc trên mặt trước tấm lược */
     textMeshes.push(pl); textCanvases.push({c, tex});
   }
 }
 function engrave(str){
   for(const {c, tex} of textCanvases){
-    const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height);
-    let size = 270; g.font = `600 ${size}px "Dancing Script", cursive`;
-    const w = g.measureText(str).width; if(w > 1850){ size = Math.floor(size*1850/w); g.font = `600 ${size}px "Dancing Script", cursive`; }
-    g.textAlign = 'center'; g.textBaseline = 'middle'; const cx = c.width/2, cy = c.height/2 + 8;
-    g.fillStyle = 'rgba(255,252,230,.95)'; g.fillText(str, cx+2.5, cy+3.5);
-    g.fillStyle = 'rgba(90,58,6,.92)'; g.fillText(str, cx, cy);
-    
+    const g = c.getContext('2d'), W = c.width, H = c.height; g.clearRect(0, 0, W, H);
+    /* bảng kính khói viền vàng kim phủ kín mặt lược */
+    g.fillStyle = 'rgba(14,28,36,.74)'; g.beginPath(); g.roundRect ? g.roundRect(14, 14, W-28, H-28, 56) : g.rect(14, 14, W-28, H-28); g.fill();
+    g.lineWidth = 9; g.strokeStyle = '#d9a93a'; g.stroke();
+    g.lineWidth = 3; g.strokeStyle = 'rgba(255,240,170,.8)'; g.beginPath(); g.roundRect ? g.roundRect(30, 30, W-60, H-60, 44) : g.rect(30, 30, W-60, H-60); g.stroke();
+    /* tự xuống hàng: chọn cỡ chữ lớn nhất mà vẫn vừa bảng */
+    const maxW = W - 190, maxH = H - 170, words = str.split(/\s+/).filter(Boolean); let size = 420, lines = [];
+    for(; size > 60; size -= 6){
+      g.font = `600 ${size}px "Dancing Script", cursive`; lines = []; let cur = '';
+      for(const w of words){ const t = cur ? cur + ' ' + w : w; if(g.measureText(t).width <= maxW || !cur) cur = t; else { lines.push(cur); cur = w; } }
+      if(cur) lines.push(cur);
+      if(lines.length*size*1.08 <= maxH && lines.every(l => g.measureText(l).width <= maxW)) break;
+    }
+    const lh = size*1.08, y0 = H/2 - (lines.length - 1)*lh/2, dep = Math.max(8, size*.045);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    lines.forEach((ln, k) => {
+      const x = W/2, y = y0 + k*lh; g.font = `600 ${size}px "Dancing Script", cursive`;
+      for(let d = Math.round(dep); d >= 1; d--){ g.fillStyle = `rgb(${96 + (dep-d)*3},${62 + (dep-d)*2},${8})`; g.fillText(ln, x + d*.55, y + d*.85); }   /* thân chữ nổi */
+      const gr = g.createLinearGradient(0, y - size*.5, 0, y + size*.5); gr.addColorStop(0, '#fff6c2'); gr.addColorStop(.45, '#f3c548'); gr.addColorStop(1, '#b87b14');
+      g.fillStyle = gr; g.fillText(ln, x, y);
+      g.lineWidth = Math.max(2, size*.012); g.strokeStyle = 'rgba(255,252,225,.9)'; g.strokeText(ln, x, y);
+    });
     tex.needsUpdate = true;
   }
 }
@@ -611,6 +634,23 @@ $('engForm').onsubmit = e => {
   try { localStorage.setItem('hnmm-text', engraved); } catch(_){}
   $('engrave').hidden = true; select('text');
 };
+/* ---------- Hàng nút icon ở đáy: bấm nút nào, danh sách của nút đó xổ lên ---------- */
+const MENUS = {bObj:['Vật pha lê', 'objSel'], bTimer:['Đổi vật ngẫu nhiên', 'timerSel'], bSong:['Bài nhạc', 'songSel'], bFx:['Hiệu ứng', 'fxSel']};
+let menuOpen = null;
+function closeMenu(){ $('menu').hidden = true; menuOpen = null; document.querySelectorAll('.bar .ib').forEach(b => b.classList.remove('on')); }
+function openMenu(id){
+  if(menuOpen === id) return closeMenu();
+  closeMenu(); $('info').hidden = true; $('engrave').hidden = true; $('howto').hidden = true;
+  const [title, sid] = MENUS[id], sel = $(sid); menuOpen = id; $(id).classList.add('on');
+  $('menuT').textContent = title.toUpperCase();
+  const L = $('menuL'); L.innerHTML = '';
+  [...sel.options].forEach(o => { const b = document.createElement('button'); b.textContent = o.textContent; if(o.value === sel.value) b.classList.add('on');
+    b.onclick = () => { sel.value = o.value; sel.dispatchEvent(new Event('change')); closeMenu(); }; L.appendChild(b); });
+  $('menu').hidden = false; const on = L.querySelector('.on'); if(on) on.scrollIntoView({block:'center'});
+}
+Object.keys(MENUS).forEach(id => { $(id).onclick = () => openMenu(id); });
+renderer.domElement.addEventListener('pointerdown', closeMenu);
+new ResizeObserver(() => document.documentElement.style.setProperty('--dockh', document.querySelector('.dock').offsetHeight + 'px')).observe(document.querySelector('.dock'));
 /* ---------- Cài app ra màn hình chính (PWA) ---------- */
 let installEv = null;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
