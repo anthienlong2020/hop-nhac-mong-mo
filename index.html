@@ -112,7 +112,7 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
 } catch(e){ $('err').style.display = 'grid'; throw e; }
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputEncoding = THREE.sRGBEncoding;
 $('botv').prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -378,10 +378,10 @@ let OBJS = [], curObj = -1, objT0 = performance.now(), timerSec = +store.get('ti
 const texCache = {}, texLoader = new THREE.TextureLoader();
 function objTex(i){
   const o = OBJS[i], f = o.file;
-  if(!texCache[f]) texCache[f] = new Promise(res => texLoader.load(o.blob ? URL.createObjectURL(o.blob) : 'vat/' + encodeURIComponent(f), t => { t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; res(t); }, undefined, () => res(null)));
+  if(!texCache[f]) texCache[f] = new Promise(res => texLoader.load(o.blob ? URL.createObjectURL(o.blob) : 'vat/' + encodeURIComponent(f), t => { t.encoding = THREE.sRGBEncoding; t.premultiplyAlpha = true; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); res(t); }, undefined, () => res(null)));
   return texCache[f];
 }
-const objSpr = [0, 1].map(() => { const m = new THREE.SpriteMaterial({transparent:true, depthWrite:false, opacity:0}); const s = new THREE.Sprite(m); s.center.set(.5, 0); s.renderOrder = 5; s.visible = false; scene.add(s); return s; });
+const objSpr = [0, 1].map(() => { const m = new THREE.SpriteMaterial({transparent:true, depthWrite:false, opacity:0, blending:THREE.CustomBlending, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor}); /* ảnh nhân sẵn alpha: hết viền ở mép */ const s = new THREE.Sprite(m); s.center.set(.5, 0); s.renderOrder = 5; s.visible = false; scene.add(s); return s; });
 let front = 0, fade = 1;
 function fitObj(){
   for(const s of objSpr){ const t = s.material.map; if(!t || !t.image) continue;
@@ -408,7 +408,7 @@ function buildObjMenu(){
   $('objSel').innerHTML = '<option value="rand">🎲 Ngẫu nhiên</option>' + '<option value="none">🚫 Không ảnh (nghe nhạc, tiết kiệm pin)</option>' + OBJS.map((o, i) => `<option value="${i}">${o.blob ? '🖼 ' : ''}${o.name.replace(/</g, '&lt;')}</option>`).join('') + '<option value="add">➕ Thêm ảnh của bạn…</option>';
 }
 function cutout(img){
-  const S = 1024, k = Math.min(1, S/Math.max(img.width, img.height)), w = Math.max(8, Math.round(img.width*k)), h = Math.max(8, Math.round(img.height*k));
+  const S = 1536, k = Math.min(1, S/Math.max(img.width, img.height)), w = Math.max(8, Math.round(img.width*k)), h = Math.max(8, Math.round(img.height*k));
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', {willReadFrequently:true}); g.drawImage(img, 0, 0, w, h);
   const D = g.getImageData(0, 0, w, h), px = D.data, A = new Float32Array(w*h).fill(1);
   const bd = []; for(let x = 0; x < w; x++){ bd.push(x, (h-1)*w + x); } for(let y = 0; y < h; y++){ bd.push(y*w, y*w + w - 1); }
@@ -421,12 +421,23 @@ function cutout(img){
     const seen = new Uint8Array(w*h), st = []; for(const q of bd) if(near(q, 52) && !seen[q]){ seen[q] = 1; st.push(q); }
     while(st.length){ const q = st.pop(), x = q % w, y = (q/w)|0; A[q] = 0;
       for(const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X = x+dx, Y = y+dy; if(X < 0 || Y < 0 || X >= w || Y >= h) continue; const n = Y*w + X; if(!seen[n] && near(n, 52)){ seen[n] = 1; st.push(n); } } }
-    for(let r = 0; r < 2; r++){ const B = A.slice(); for(let y = 1; y < h-1; y++) for(let x = 1; x < w-1; x++){ let s = 0; for(let j = -1; j <= 1; j++) for(let i = -1; i <= 1; i++) s += B[(y+j)*w + x+i]; A[y*w + x] = s/9; } }
+    // lỗ nền KÍN bên trong vật (giữa vòng thân cuộn, dưới cằm, kẽ móng...): loang từ viền không tới được -> tìm vùng màu nền đủ lớn rồi bỏ
+    const tight = 34, minA = Math.max(40, w*h*.00025);
+    for(let q0 = 0; q0 < w*h; q0++){ if(seen[q0] || !near(q0, tight)) continue;
+      const reg = [q0]; seen[q0] = 1;
+      for(let k = 0; k < reg.length; k++){ const q = reg[k], x = q % w, y = (q/w)|0;
+        for(const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X = x+dx, Y = y+dy; if(X < 0 || Y < 0 || X >= w || Y >= h) continue; const n = Y*w + X; if(!seen[n] && near(n, tight)){ seen[n] = 1; reg.push(n); } } }
+      if(reg.length < minA) continue;
+      let s1 = 0, s2 = 0; for(const q of reg){ const L = lum(q); s1 += L; s2 += L*L; }   // nền thật thì phẳng màu; vệt sáng trên vật có độ chuyển -> giữ lại
+      const mu = s1/reg.length; if(Math.sqrt(Math.max(0, s2/reg.length - mu*mu)) < 9) for(const q of reg) A[q] = 0; }
+    for(let r = 0; r < 1; r++){ const B = A.slice(); for(let y = 1; y < h-1; y++) for(let x = 1; x < w-1; x++){ let s = 0; for(let j = -1; j <= 1; j++) for(let i = -1; i <= 1; i++) s += B[(y+j)*w + x+i]; A[y*w + x] = s/9; } }
   } else {                                // cảnh/nhà/thiên nhiên: viền mờ hình elip hòa vào nền
     for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){ const d = Math.hypot((x/w - .5)/.5, (y/h - .5)/.5), a = Math.min(1, Math.max(0, (1.0 - d)/.22)); A[y*w + x] = a*a*(3 - 2*a); }
   }
   let x0 = w, y0 = h, x1 = 0, y1 = 0;
-  for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){ const a = A[y*w + x]; px[(y*w + x)*4 + 3] = Math.round(a*255); if(a > .04){ if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; } }
+  const BG = okShare > .8 ? [0, 1, 2].map(ch => (C1[ch] + C2[ch])/2) : null;     // gỡ màu nền dính ở mép (viền trắng): c = (c - (1-a)*nền)/a
+  for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){ const a = A[y*w + x], q = (y*w + x)*4; px[q + 3] = Math.round(a*255);
+    if(BG && a > .02 && a < .98) for(let ch = 0; ch < 3; ch++) px[q + ch] = Math.max(0, Math.min(255, Math.round((px[q + ch] - (1 - a)*BG[ch])/a))); if(a > .04){ if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; } }
   g.putImageData(D, 0, 0);
   if(x1 <= x0 || y1 <= y0) return c;
   const m = 6; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w-1, x1 + m); y1 = Math.min(h-1, y1 + m);
@@ -437,7 +448,7 @@ picker.onchange = async () => {
   const fs = [...picker.files]; picker.value = ''; if(!fs.length) return;
   for(const f of fs) try {
     const url = URL.createObjectURL(f), img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
-    const cv = cutout(img), blob = await new Promise(r => cv.toBlob(r, 'image/webp', .9)), id = Date.now().toString(36);
+    const cv = cutout(img), blob = await new Promise(r => cv.toBlob(r, 'image/webp', .93)), id = Date.now().toString(36);
     const n = OBJS.filter(o => o.blob).length + 1, rec = {id, name:'Ảnh của bạn ' + n, blob};
     await idbPut(rec); OBJS.push({file:'user:' + id, name:rec.name, blob}); buildObjMenu(); showObj(OBJS.length - 1);
   } catch(_){ $('objSel').value = String(curObj); }
@@ -999,7 +1010,7 @@ function frame(now){
   if(!noObj && timerSec > 0 && OBJS.length > 1 && now - objT0 > timerSec*1000) randomObj();
   fade = Math.min(1, fade + dt/.9);
   const fy = MTOP - .15 + .08*(1 + Math.sin(now/900)) + .12*pulse;   // chỉ nhún lên, luôn chạm bộ máy
-  objSpr.forEach((s, k) => { const on = k === front; s.material.opacity = on ? fade : 1 - fade; s.visible = !noObj && s.material.opacity > .01 && !!s.material.map; s.position.set(0, fy, 0); });
+  objSpr.forEach((s, k) => { const on = k === front; s.material.opacity = on ? fade : 1 - fade; s.material.color.setScalar(s.material.opacity); s.visible = !noObj && s.material.opacity > .01 && !!s.material.map; s.position.set(0, fy, 0); });
   updateFx(dt, now); updateEnergy(dt, now); updateNotes(dt);
   if(selected !== 'box'){ const bl = parts.box.lines; for(let k = 0; k < bl.length; k++) bl[k].color.setHSL((now*.00004 + k*.09) % 1, .55, .84); }
   glowMesh.material.opacity = .65 + .2*Math.sin(now/1100);
