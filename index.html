@@ -52,6 +52,17 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .btn{min-height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);font:600 14px "Be Vietnam Pro",sans-serif;cursor:pointer}
 .btn.main{background:var(--rose);color:#2a0f1c;border-color:var(--rose)}
 #menuL button.on::after{content:"✓";font-weight:700}
+#edit{position:fixed;inset:0;z-index:20;background:#0b1a20;display:flex;flex-direction:column;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom));gap:8px}
+#edit[hidden]{display:none}
+#edit .edTop{display:flex;flex-direction:column;gap:2px}#edit .edTop span{font-size:13px;color:var(--soft)}
+#edWrap{flex:1;overflow:auto;border-radius:12px;border:1px solid var(--line);background:#1d4250;-webkit-overflow-scrolling:touch}
+#edWrap.lt{background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/24px 24px}
+#edCv{display:block;width:100%;height:auto;margin:auto}
+#edit .edTools,#edit .edRow{display:flex;gap:6px;align-items:center}
+#edit button{flex:1;min-height:44px;border:0;border-radius:10px;background:rgba(255,255,255,.1);color:var(--ink);font:600 14px "Be Vietnam Pro",sans-serif;cursor:pointer}
+#edit .edRow button{flex:0 0 48px}#edit .edRow:last-child button{flex:1}
+#edit button.on{background:#ffc65a;color:#3a2600}#edit button.ok{background:#2fa36b;color:#fff}#edit button:disabled{opacity:.4}
+#edit label{font-size:13px;color:var(--soft);white-space:nowrap}#edit input[type=range]{flex:1;accent-color:#ffc65a}
 #menuL button.pk{justify-content:flex-start}
 #menuL button.pk i{width:22px;height:22px;border:2px solid var(--soft);border-radius:6px;flex:none;display:grid;place-items:center;font-style:normal;font-size:14px}
 #menuL button.pk.sel{background:rgba(255,120,120,.14)}
@@ -110,6 +121,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<div id="edit" hidden>
+  <div class="edTop"><b>✂ Sửa nền ảnh</b><span id="edMsg"></span></div>
+  <div id="edWrap"><canvas id="edCv"></canvas></div>
+  <div class="edTools">
+    <button class="md" data-m="wand">🪄 Xóa vùng</button><button class="md" data-m="erase">🧽 Tẩy</button><button class="md" data-m="restore">🖌 Lấy lại</button>
+  </div>
+  <div class="edRow"><label id="edTolL">Độ nhạy</label><input id="edTol" type="range" min="6" max="70" value="28"><button id="edZoom" title="Phóng to">🔍</button><button id="edBg" title="Đổi nền xem">◐</button><button id="edUndo">↶</button></div>
+  <div class="edRow"><button id="edCancel">Hủy</button><button id="edSave" class="ok">Lưu</button></div>
+</div>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -424,7 +444,7 @@ function buildObjMenu(){
 function cutout(img){
   const S = 1536, k = Math.min(1, S/Math.max(img.width, img.height)), w = Math.max(8, Math.round(img.width*k)), h = Math.max(8, Math.round(img.height*k));
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', {willReadFrequently:true}); g.drawImage(img, 0, 0, w, h);
-  const D = g.getImageData(0, 0, w, h), px = D.data, A = new Float32Array(w*h).fill(1);
+  const D = g.getImageData(0, 0, w, h), px = D.data, A = new Float32Array(w*h).fill(1), ORI = g.getImageData(0, 0, w, h);
   const bd = []; for(let x = 0; x < w; x++){ bd.push(x, (h-1)*w + x); } for(let y = 0; y < h; y++){ bd.push(y*w, y*w + w - 1); }
   const lum = q => px[q*4] + px[q*4+1] + px[q*4+2], sb = bd.slice().sort((u, v) => lum(u) - lum(v));
   const cen = arr => { const m = ch => { const a = arr.map(q => px[q*4 + ch]).sort((u, v) => u - v); return a[a.length >> 1]; }; return [m(0), m(1), m(2)]; };
@@ -436,14 +456,15 @@ function cutout(img){
     while(st.length){ const q = st.pop(), x = q % w, y = (q/w)|0; A[q] = 0;
       for(const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X = x+dx, Y = y+dy; if(X < 0 || Y < 0 || X >= w || Y >= h) continue; const n = Y*w + X; if(!seen[n] && near(n, 52)){ seen[n] = 1; st.push(n); } } }
     // lỗ nền KÍN bên trong vật (giữa vòng thân cuộn, dưới cằm, kẽ móng...): loang từ viền không tới được -> tìm vùng màu nền đủ lớn rồi bỏ
-    const tight = 34, minA = Math.max(40, w*h*.00025);
+    const tight = 30, minA = 12;   // lỗ nền thật: gần như TRÙNG màu nền (lệch TB < 12); vệt sáng trên vật (ngà, ngọc) lệch 20+ -> giữ
     for(let q0 = 0; q0 < w*h; q0++){ if(seen[q0] || !near(q0, tight)) continue;
       const reg = [q0]; seen[q0] = 1;
       for(let k = 0; k < reg.length; k++){ const q = reg[k], x = q % w, y = (q/w)|0;
         for(const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X = x+dx, Y = y+dy; if(X < 0 || Y < 0 || X >= w || Y >= h) continue; const n = Y*w + X; if(!seen[n] && near(n, tight)){ seen[n] = 1; reg.push(n); } } }
       if(reg.length < minA) continue;
-      let s1 = 0, s2 = 0; for(const q of reg){ const L = lum(q); s1 += L; s2 += L*L; }   // nền thật thì phẳng màu; vệt sáng trên vật có độ chuyển -> giữ lại
-      const mu = s1/reg.length; if(Math.sqrt(Math.max(0, s2/reg.length - mu*mu)) < 9) for(const q of reg) A[q] = 0; }
+      const dist = q => Math.min(Math.hypot(px[q*4] - C1[0], px[q*4+1] - C1[1], px[q*4+2] - C1[2]), Math.hypot(px[q*4] - C2[0], px[q*4+1] - C2[1], px[q*4+2] - C2[2]));
+      let s1 = 0, s2 = 0, sd = 0; for(const q of reg){ const L = lum(q); s1 += L; s2 += L*L; sd += dist(q); } if(sd/reg.length >= 12) continue;   // nền thật thì phẳng màu; vệt sáng trên vật có độ chuyển -> giữ lại
+      const mu = s1/reg.length; if(Math.sqrt(Math.max(0, s2/reg.length - mu*mu)) < 13) for(const q of reg) A[q] = 0; }
     for(let r = 0; r < 1; r++){ const B = A.slice(); for(let y = 1; y < h-1; y++) for(let x = 1; x < w-1; x++){ let s = 0; for(let j = -1; j <= 1; j++) for(let i = -1; i <= 1; i++) s += B[(y+j)*w + x+i]; A[y*w + x] = s/9; } }
   } else {                                // cảnh/nhà/thiên nhiên: viền mờ hình elip hòa vào nền
     for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){ const d = Math.hypot((x/w - .5)/.5, (y/h - .5)/.5), a = Math.min(1, Math.max(0, (1.0 - d)/.22)); A[y*w + x] = a*a*(3 - 2*a); }
@@ -453,24 +474,25 @@ function cutout(img){
   for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){ const a = A[y*w + x], q = (y*w + x)*4; px[q + 3] = Math.round(a*255);
     if(BG && a > .02 && a < .98) for(let ch = 0; ch < 3; ch++) px[q + ch] = Math.max(0, Math.min(255, Math.round((px[q + ch] - (1 - a)*BG[ch])/a))); if(a > .04){ if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; } }
   g.putImageData(D, 0, 0);
-  if(x1 <= x0 || y1 <= y0) return c;
+  if(x1 <= x0 || y1 <= y0){ const so = document.createElement('canvas'); so.width = w; so.height = h; so.getContext('2d').putImageData(ORI, 0, 0); c.src = so; return c; }
   const m = 6; x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w-1, x1 + m); y1 = Math.min(h-1, y1 + m);
-  const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height); return o;
+  const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height);
+  const so = document.createElement('canvas'); so.width = o.width; so.height = o.height; so.getContext('2d').putImageData(ORI, -x0, -y0); o.src = so; return o;
 }
 const picker = document.createElement('input'); picker.type = 'file'; picker.accept = 'image/*'; picker.multiple = true; picker.hidden = true; document.body.appendChild(picker);
 picker.onchange = async () => {
   const fs = [...picker.files]; picker.value = ''; if(!fs.length) return;
   for(const f of fs) try {
     const url = URL.createObjectURL(f), img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
-    const cv = cutout(img), blob = await new Promise(r => cv.toBlob(r, 'image/webp', .93)), id = Date.now().toString(36);
-    const n = OBJS.filter(o => o.blob).length + 1, rec = {id, name:'Ảnh của bạn ' + n, blob};
-    await idbPut(rec); OBJS.push({file:'user:' + id, name:rec.name, blob}); buildObjMenu(); showObj(OBJS.length - 1);
+    const cv = cutout(img), blob = await new Promise(r => cv.toBlob(r, 'image/webp', .93)), src = await new Promise(r => cv.src.toBlob(r, 'image/jpeg', .92)), id = Date.now().toString(36);
+    const n = OBJS.filter(o => o.blob).length + 1, rec = {id, name:'Ảnh của bạn ' + n, blob, src};
+    await idbPut(rec); OBJS.push({file:'user:' + id, name:rec.name, blob, src}); buildObjMenu(); showObj(OBJS.length - 1); if(fs.length === 1) openEdit(OBJS.length - 1);
   } catch(_){ $('objSel').value = String(curObj); }
 };
 const idbDel = async id => { try { const d = await idb(); d.transaction('imgs', 'readwrite').objectStore('imgs').delete(id); } catch(_){} };
 async function renameUser(i){
   const o = OBJS[i]; if(!o || !o.blob) return; const n = (prompt('Tên mới cho ảnh:', o.name) || '').trim(); if(!n) return;
-  o.name = n.slice(0, 40); await idbPut({id:o.file.slice(5), name:o.name, blob:o.blob}); buildObjMenu(); $('objSel').value = String(curObj); closeMenu(); }
+  o.name = n.slice(0, 40); await idbPut({id:o.file.slice(5), name:o.name, blob:o.blob, src:o.src}); buildObjMenu(); $('objSel').value = String(curObj); closeMenu(); }
 async function deleteUser(i){ return delMany(true, [i]); }
 async function deleteUserOld(i){
   const o = OBJS[i]; if(!o || !o.blob) return; if(!confirm('Xóa ảnh "' + o.name + '" khỏi máy này?')) return;
@@ -480,7 +502,7 @@ async function deleteUserOld(i){
 async function initObjs(list){
   BASEOBJS = list.filter(o => o && o.file).map(o => ({file:o.file, name:o.name || o.file.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ')}));
   if(!BASEOBJS.length) BASEOBJS = FALLBACK.slice();
-  const U = (await idbAll()).sort((a, b) => a.id < b.id ? -1 : 1).map(r => ({file:'user:' + r.id, name:r.name, blob:r.blob}));
+  const U = (await idbAll()).sort((a, b) => a.id < b.id ? -1 : 1).map(r => ({file:'user:' + r.id, name:r.name, blob:r.blob, src:r.src}));
   OBJS = BASEOBJS.concat(U); buildObjMenu();
   const saved = store.get('obj', ''), k = OBJS.findIndex(o => o.file === saved && !objHidden(o));
   if(saved === 'none'){ curObj = 0; setNoObj(true, false); } else if(k >= 0) showObj(k, false); else randomObj();
@@ -547,6 +569,56 @@ async function delMany(isObj, idxs){
   if(isObj){ const k = OBJS.indexOf(cur); if(k < 0 || objHidden(cur)){ curObj = -1; buildObjMenu(); if(!noObj) randomObj(); } else { curObj = k; buildObjMenu(); $('objSel').value = noObj ? 'none' : String(k); } }
   else { const k = SONGS.indexOf(cur); if(k < 0 || songHidden(cur)){ if(UA) UA.pause(); curSong = -1; buildSongMenu(); setSong(visIdx(SONGS, songHidden)[0]); } else { curSong = k; buildSongMenu(); } }
   closeMenu(); }
+/* ---- Chạm để sửa nền: 🪄 chạm xóa cả vùng cùng màu, 🧽 tẩy bằng ngón tay, 🖌 vẽ lấy lại phần bị lủng ---- */
+let ED = null;
+async function openEdit(i){
+  const o = OBJS[i]; if(!o || !o.blob) return;
+  const load = b => new Promise(res => { if(!b) return res(null); const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = URL.createObjectURL(b); });
+  const [im, sm] = await Promise.all([load(o.blob), load(o.src)]); if(!im) return;
+  const w = im.naturalWidth, h = im.naturalHeight, cc = document.createElement('canvas'); cc.width = w; cc.height = h; const g = cc.getContext('2d', {willReadFrequently:true}); g.drawImage(im, 0, 0);
+  const cur = g.getImageData(0, 0, w, h); let ori;
+  if(sm && sm.naturalWidth === w && sm.naturalHeight === h){ g.clearRect(0, 0, w, h); g.drawImage(sm, 0, 0); ori = g.getImageData(0, 0, w, h); } else ori = new ImageData(new Uint8ClampedArray(cur.data), w, h);
+  const A = new Uint8ClampedArray(w*h); for(let k = 0; k < w*h; k++) A[k] = cur.data[k*4 + 3];
+  ED = {i, w, h, A, ori, cur, undo:[], mode:'wand', tol:28, size:24, zoom:1, canRestore:!!(sm && sm.naturalWidth === w)};
+  $('edit').hidden = false; closeMenu(); edDraw(); edUI();
+}
+function edDraw(){ const {w, h, A, ori, cur} = ED, c = $('edCv'); c.width = w; c.height = h; const d = new ImageData(w, h), p = d.data, o = ori.data, q = cur.data;
+  for(let k = 0; k < w*h; k++){ const a = A[k], s = (q[k*4 + 3] > 8 && a > 0) ? q : o; p[k*4] = s[k*4]; p[k*4+1] = s[k*4+1]; p[k*4+2] = s[k*4+2]; p[k*4+3] = a; }
+  c.getContext('2d').putImageData(d, 0, 0); }
+function edUI(){ document.querySelectorAll('#edit .md').forEach(b => b.classList.toggle('on', b.dataset.m === ED.mode)); $('edTol').value = ED.mode === 'wand' ? ED.tol : ED.size; $('edTolL').textContent = ED.mode === 'wand' ? 'Độ nhạy' : 'Cỡ cọ';
+  $('edUndo').disabled = !ED.undo.length; $('edCv').style.width = (ED.zoom*100) + '%'; $('edCv').style.touchAction = ED.mode === 'wand' ? 'pan-x pan-y pinch-zoom' : 'none';
+  $('edMsg').textContent = ED.mode === 'wand' ? 'Chạm vào chỗ nền trắng còn sót để xóa cả vùng.' : ED.mode === 'erase' ? 'Kéo ngón tay để tẩy.' : (ED.canRestore ? 'Kéo ngón tay lên chỗ bị lủng để lấy lại.' : 'Ảnh thêm từ bản cũ không còn ảnh gốc: hãy xóa và thêm lại ảnh để dùng được Lấy lại.'); }
+function edPt(e){ const c = $('edCv'), r = c.getBoundingClientRect(); return [Math.floor((e.clientX - r.left)/r.width*ED.w), Math.floor((e.clientY - r.top)/r.height*ED.h)]; }
+function edPush(){ ED.undo.push(ED.A.slice()); if(ED.undo.length > 15) ED.undo.shift(); }
+function edWand(x, y){ const {w, h, A, ori} = ED, o = ori.data; if(x < 0 || y < 0 || x >= w || y >= h) return; const s = (y*w + x)*4, c0 = [o[s], o[s+1], o[s+2]], tol = ED.tol;
+  const near = k => Math.hypot(o[k*4] - c0[0], o[k*4+1] - c0[1], o[k*4+2] - c0[2]) < tol; edPush();
+  const seen = new Uint8Array(w*h), st = [y*w + x], R = []; seen[y*w + x] = 1;
+  while(st.length){ const k = st.pop(), kx = k % w, ky = (k/w)|0; R.push(k); for(const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X = kx+dx, Y = ky+dy; if(X < 0 || Y < 0 || X >= w || Y >= h) continue; const n = Y*w + X; if(!seen[n] && A[n] > 0 && near(n)){ seen[n] = 1; st.push(n); } } }
+  for(const k of R) A[k] = 0;
+  for(const k of R){ const kx = k % w, ky = (k/w)|0; for(const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X = kx+dx, Y = ky+dy; if(X < 0 || Y < 0 || X >= w || Y >= h) continue; const n = Y*w + X; if(A[n] > 0 && !seen[n]) A[n] = Math.min(A[n], 150); } }   // mép mềm
+  edDraw(); edUI(); }
+function edBrush(x, y, on){ const {w, h, A} = ED, r = ED.size*ED.w/Math.max(1, $('edCv').getBoundingClientRect().width), r2 = r*r;
+  for(let j = Math.max(0, Math.floor(y - r)); j <= Math.min(h - 1, Math.ceil(y + r)); j++) for(let i = Math.max(0, Math.floor(x - r)); i <= Math.min(w - 1, Math.ceil(x + r)); i++){
+    const d2 = (i - x)*(i - x) + (j - y)*(j - y); if(d2 > r2) continue; const f = Math.min(1, (1 - Math.sqrt(d2)/r)*2.5), k = j*w + i;
+    A[k] = on ? Math.max(A[k], Math.round(255*f)) : Math.min(A[k], Math.round(255*(1 - f))); } }
+let edDown = false;
+function edInit(){
+  const c = $('edCv');
+  c.addEventListener('pointerdown', e => { if(!ED) return; const [x, y] = edPt(e); if(ED.mode === 'wand'){ edWand(x, y); return; }
+    if(ED.mode === 'restore' && !ED.canRestore) return; e.preventDefault(); c.setPointerCapture(e.pointerId); edDown = true; edPush(); edBrush(x, y, ED.mode === 'restore'); edDraw(); });
+  c.addEventListener('pointermove', e => { if(!edDown) return; const [x, y] = edPt(e); edBrush(x, y, ED.mode === 'restore'); edDraw(); });
+  const up = () => { if(edDown){ edDown = false; edUI(); } }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  document.querySelectorAll('#edit .md').forEach(b => b.onclick = () => { ED.mode = b.dataset.m; edUI(); });
+  $('edTol').oninput = e => { if(ED.mode === 'wand') ED.tol = +e.target.value; else ED.size = +e.target.value; };
+  $('edUndo').onclick = () => { if(ED.undo.length){ ED.A = ED.undo.pop(); edDraw(); edUI(); } };
+  $('edZoom').onclick = () => { ED.zoom = ED.zoom === 1 ? 2.5 : 1; edUI(); };
+  $('edBg').onclick = () => $('edWrap').classList.toggle('lt');
+  $('edCancel').onclick = () => { ED = null; $('edit').hidden = true; };
+  $('edSave').onclick = async () => { const o = OBJS[ED.i]; if(!o){ ED = null; $('edit').hidden = true; return; }
+    const blob = await new Promise(r => $('edCv').toBlob(r, 'image/webp', .93)); o.blob = blob; delete texCache[o.file];
+    await idbPut({id:o.file.slice(5), name:o.name, blob, src:o.src}); const i = ED.i; ED = null; $('edit').hidden = true;
+    if(i === curObj){ curObj = -1; showObj(i); } };
+}
 /* ---- Bộ sưu tập: gói ảnh + nhạc của người dùng vào 1 tệp .hnmm để chuyển máy / gửi bạn bè ----
    Cấu trúc tệp: 'HNMM1' + 4 byte độ dài + JSON mục lục + các tệp nối liền nhau */
 async function exportPack(){
@@ -580,6 +652,7 @@ async function importPack(f){
     alert('Đã nạp ' + ni + ' ảnh và ' + ns + ' bài nhạc.' + (skip ? '\nBỏ qua ' + skip + ' mục đã có sẵn.' : ''));
   } catch(_){ alert('Tệp này không phải bộ sưu tập Hộp Nhạc Mộng Mơ (.hnmm) hoặc đã bị hỏng.'); }
 }
+edInit();
 const packPicker = document.createElement('input'); packPicker.type = 'file'; packPicker.hidden = true; document.body.appendChild(packPicker);
 packPicker.onchange = () => { const f = packPicker.files[0]; packPicker.value = ''; if(f) importPack(f); };
 function unhideAll(isObj){ (isObj ? HID.o : HID.s).clear(); saveHid(); if(isObj){ buildObjMenu(); $('objSel').value = noObj ? 'none' : String(curObj); } else buildSongMenu(); closeMenu(); }
@@ -954,7 +1027,7 @@ function openMenu(id){
     const oi = /^\d+$/.test(o.value) ? (id === 'bObj' ? OBJS[+o.value] : id === 'bSong' ? SONGS[+o.value] : null) : null;
     if(oi){ b.textContent = ''; const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = o.textContent; b.appendChild(nm);
       const act = document.createElement('span'); act.className = 'act', rn = id === 'bObj' ? renameUser : renameSong, dl = id === 'bObj' ? deleteUser : deleteSong;
-      (oi.blob ? [['✎', 'Đổi tên', () => rn(+o.value)], ['🗑', 'Xóa', () => dl(+o.value)]] : [['🗑', 'Xóa', () => dl(+o.value)]]).forEach(([ic, tt, fn]) => { const s = document.createElement('span'); s.textContent = ic; s.title = tt; s.setAttribute('role', 'button'); s.setAttribute('aria-label', tt);
+      (oi.blob ? (id === 'bObj' ? [['✂', 'Sửa nền', () => { closeMenu(); openEdit(+o.value); }]] : []).concat([['✎', 'Đổi tên', () => rn(+o.value)], ['🗑', 'Xóa', () => dl(+o.value)]]) : [['🗑', 'Xóa', () => dl(+o.value)]]).forEach(([ic, tt, fn]) => { const s = document.createElement('span'); s.textContent = ic; s.title = tt; s.setAttribute('role', 'button'); s.setAttribute('aria-label', tt);
         s.onclick = e => { e.stopPropagation(); fn(); }; act.appendChild(s); });
       b.appendChild(act); }
     L.appendChild(b); });
