@@ -273,9 +273,9 @@ function mesh(A, B){ // tính góc lệch để răng của B lọt đúng khe c
   B.off = beta + Math.PI - .9*pB - ratio*e;
 }
 
-const XI = .9, BDD = .3, ZB = 1.56, XG = 3.45;
+const XI = .9, BDD = .3, ZB = 1.92, XG = 3.45; let crankA = 0;
 const G1 = gear(parts.cgear, 24, XG, CY, 0, gold);
-const G0 = gear(parts.barrel, 15, XG, CY, ZB, rose);
+const G0 = gear(parts.barrel, 24, XG, CY, ZB, rose);
 mesh(G1, G0);
 const bevMat = glass(parts.train, gold, .6);
 /* trục ngang phía sau + bánh côn */
@@ -290,15 +290,15 @@ add(parts.train, new THREE.CylinderGeometry(.5, .5, .06, 28).translate(0, -.14, 
 const BY2 = CY - 1.15;
 add(parts.frame, new THREE.CylinderGeometry(.045, .045, CY + 1.25 - PLH, 10).translate(XI, PLH + (CY + 1.25 - PLH)/2, ZB), glass(parts.frame, ice, .6), machine, false);
 const barrelSpin = new THREE.Group(); barrelSpin.position.set(XI, BY2, ZB); machine.add(barrelSpin);
-add(parts.barrel, new THREE.CylinderGeometry(.84, .84, .5, 44), glass(parts.barrel, rose, .22), barrelSpin);
-const spiralPts = []; for(let t=0;t<=1;t+=.004){ const a = t*TAU*6, r = .1 + t*.66; spiralPts.push(new THREE.Vector3(r*Math.cos(a), 0, r*Math.sin(a))); }
+add(parts.barrel, new THREE.CylinderGeometry(1.25, 1.25, .5, 56), glass(parts.barrel, rose, .22), barrelSpin);
+const spiralPts = []; for(let t=0;t<=1;t+=.004){ const a = t*TAU*7, r = .12 + t*.98; spiralPts.push(new THREE.Vector3(r*Math.cos(a), 0, r*Math.sin(a))); }
 add(parts.barrel, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spiralPts), 400, .02, 5), glass(parts.barrel, 0xffe08a, .9, {emissive:0x40300a}), barrelSpin, false);
 /* tay quay dựng đứng */
 const crank = new THREE.Group(); crank.position.set(XI, CY + 1.25, ZB); machine.add(crank);
 const crankMat = glass(parts.crank, gold, .7, {metalness:.4});
 add(parts.crank, new THREE.CylinderGeometry(.09, .09, .14, 16), crankMat, crank, false);
 const wing = new THREE.Shape(); wing.moveTo(0,-.12); wing.absarc(0,.62,.34,-.35*Math.PI,1.35*Math.PI,false); wing.lineTo(0,-.12);
-for(const s of [1,-1]){ const arm = new THREE.Group(); arm.rotation.y = s > 0 ? 0 : Math.PI; crank.add(arm);
+for(const s of [1,-1]){ const arm = new THREE.Group(); arm.rotation.y = s > 0 ? 0 : Math.PI; crank.add(arm); arm.scale.setScalar(1.25);
   const w = add(parts.crank, new THREE.ExtrudeGeometry(wing, {depth:.1, bevelEnabled:true, bevelSize:.03, bevelThickness:.03, bevelSegments:2}), crankMat, arm); w.rotation.x = -Math.PI/2; w.position.y = .05; w.position.z = 0; }
 /* quạt điều tốc ở đầu trái trục gai */
 const fan = new THREE.Group(); fan.position.set(-2.08, CY, 0); machine.add(fan);
@@ -969,8 +969,8 @@ function frame(now){
   }
   const phi = TAU * beat / LOOP;
   cyl.rotation.x = phi;
-  G1.spin.rotation.z = G1.off + phi; G0.spin.rotation.z = G0.off - phi*24/16; { const sa = G0.spin.rotation.z; BA.rotation.x = sa; const ps = -sa*.35; BV.rotation.y = ps; barrelSpin.rotation.y = ps; } fan.rotation.x = phi*6;
-  const w = (now - windT)/900; crank.rotation.y = w >= 0 && w < 1 ? -TAU*(1-Math.cos(w*Math.PI))/2 : 0;
+  G1.spin.rotation.z = G1.off + phi; G0.spin.rotation.z = G0.off - phi; { const sa = G0.spin.rotation.z; BA.rotation.x = sa; const ps = -sa*.3; BV.rotation.y = ps; barrelSpin.rotation.y = ps; } fan.rotation.x = phi*6;
+  const w = (now - windT)/900; crank.rotation.y = (w >= 0 && w < 1 ? -TAU*(1-Math.cos(w*Math.PI))/2 : 0) + crankA; if(playing) crankA -= dt*.45;
   for(const th of teeth){
     const tt = (now - th.t)/1000;
     th.g.rotation.x = tt < 1.2 ? -.09*Math.exp(-tt*5)*Math.cos(tt*70) : 0;
