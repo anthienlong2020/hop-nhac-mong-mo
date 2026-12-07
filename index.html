@@ -37,6 +37,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .ib.main{background:var(--rose);color:#2a0f1c;border-color:var(--rose)}
 #menu{position:absolute;left:10px;right:10px;bottom:70px;z-index:7;background:rgba(10,26,32,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:16px;padding:10px 8px 8px;box-shadow:0 12px 40px rgba(0,0,0,.5);max-height:56%;display:flex;flex-direction:column}
 #menu[hidden]{display:none}
+#menuL .vol{display:flex;align-items:center;gap:10px;padding:10px 6px;font-size:18px}
+#menuL .vol input{flex:1;accent-color:#ffc65a;height:28px}
+#menuL .vol b{min-width:44px;text-align:right;font-size:14px;color:#ffe9b0;font-weight:600}
 #menuT{font-size:12px;color:var(--soft);font-weight:600;padding:0 8px 6px;letter-spacing:.03em}
 #menuL{overflow-y:auto;display:grid;gap:2px}
 #menuL button{min-height:46px;border:0;border-radius:10px;background:none;color:var(--ink);font:500 15px "Be Vietnam Pro",sans-serif;text-align:left;padding:0 12px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -501,8 +504,7 @@ async function deleteSong(i){
   for(const r of U) SONGS.push({name:r.name, user:true, id:r.id, blob:r.blob, bpm:96, loop:24, base:0, notes:[]}); buildSongMenu();
   const sv = store.get('song', ''); if(sv.startsWith('u:')){ const k = SONGS.findIndex(s => s.user && 'u:' + s.id === sv); if(k >= 0) setSong(k, false); } })();
 $('timerSel').value = String(timerSec); if($('timerSel').value !== String(timerSec)){ timerSec = 30; $('timerSel').value = '30'; }
-VOL = +store.get('vol', '1'); if(![1, .6, .3, 0].includes(VOL)) VOL = 1; $('volSel').value = String(VOL);
-$('volSel').onchange = e => { VOL = +e.target.value; store.set('vol', e.target.value); if(typeof ac !== 'undefined' && ac && playing) master.gain.setTargetAtTime(.6*VOL, ac.currentTime, .05); };
+VOL = +store.get('vol', '1'); if(!(VOL >= 0 && VOL <= 1)) VOL = 1;
 $('timerSel').onchange = e => { timerSec = +e.target.value; objT0 = performance.now(); store.set('timer', String(timerSec)); };
 
 /* ---------- Chữ khắc nổi giữa đế và khối cảnh ---------- */
@@ -849,7 +851,11 @@ function openMenu(id){
   const [title, sid] = MENUS[id], sel = $(sid); menuOpen = id; $(id).classList.add('on');
   $('menuT').textContent = title.toUpperCase();
   const L = $('menuL'); L.innerHTML = '';
-  [...sel.options].forEach(o => { const b = document.createElement('button'); b.textContent = o.textContent; if(o.value === sel.value) b.classList.add('on');
+  if(id === 'bVol'){ const r = document.createElement('div'); r.className = 'vol'; r.innerHTML = '<span>🔈</span><input type="range" min="0" max="100" step="1" aria-label="Âm lượng"><span>🔊</span><b></b>';
+    const inp = r.querySelector('input'), lab = r.querySelector('b'); inp.value = Math.round(VOL*100); lab.textContent = inp.value + '%';
+    inp.oninput = () => { VOL = inp.value/100; lab.textContent = inp.value + '%'; store.set('vol', String(VOL)); if(typeof ac !== 'undefined' && ac && playing) master.gain.setTargetAtTime(.6*VOL, ac.currentTime, .03); };
+    L.appendChild(r); }
+  (id === 'bVol' ? [] : [...sel.options]).forEach(o => { const b = document.createElement('button'); b.textContent = o.textContent; if(o.value === sel.value) b.classList.add('on');
     b.onclick = () => { sel.value = o.value; sel.dispatchEvent(new Event('change')); closeMenu(); };
     const oi = /^\d+$/.test(o.value) ? (id === 'bObj' ? OBJS[+o.value] : id === 'bSong' ? SONGS[+o.value] : null) : null;
     if(oi && oi.blob){ b.textContent = ''; const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = o.textContent; b.appendChild(nm);
