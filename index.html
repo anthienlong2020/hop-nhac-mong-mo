@@ -30,15 +30,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #info h2{margin:0 36px 4px 0;font-size:17px;line-height:1.25;color:var(--rose)}
 #info p{margin:0;font-size:14px;line-height:1.45;color:#d8e8ec}
 #info .x{position:absolute;right:4px;top:4px;width:40px;height:40px;border:0;background:none;color:var(--soft);font-size:24px;cursor:pointer;border-radius:10px}
-.dock{flex:none;padding:6px max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-bottom));background:rgba(5,14,18,.94);border-top:1px solid var(--line);position:relative;z-index:6}
 .hid{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.bar{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
-.ib{height:48px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0}
-.ib svg{width:24px;height:24px}
+.bar{position:absolute;inset:0;pointer-events:none;z-index:6}
+.ib{position:absolute;left:0;top:0;width:40px;height:40px;border-radius:30%;border:1px solid rgba(255,255,255,.55);background:rgba(8,22,28,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0;pointer-events:auto;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.ib svg{width:58%;height:58%}
 .ib.on{background:rgba(255,158,196,.22);border-color:var(--rose);color:var(--rose)}
 .ib.main{background:var(--rose);color:#2a0f1c;border-color:var(--rose)}
-.ib.main svg{width:26px;height:26px}
-#menu{position:absolute;left:10px;right:10px;bottom:calc(var(--dockh,60px) + 8px);z-index:7;background:rgba(10,26,32,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:16px;padding:10px 8px 8px;box-shadow:0 12px 40px rgba(0,0,0,.5);max-height:56%;display:flex;flex-direction:column}
+#menu{position:absolute;left:10px;right:10px;bottom:70px;z-index:7;background:rgba(10,26,32,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:16px;padding:10px 8px 8px;box-shadow:0 12px 40px rgba(0,0,0,.5);max-height:56%;display:flex;flex-direction:column}
 #menu[hidden]{display:none}
 #menuT{font-size:12px;color:var(--soft);font-weight:600;padding:0 8px 6px;letter-spacing:.03em}
 #menuL{overflow-y:auto;display:grid;gap:2px}
@@ -67,21 +65,14 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <section class="view" id="botv" aria-label="Hộp nhạc pha lê">
     <div id="hint">Kéo để xoay · chạm vào bộ phận để xem giải thích</div>
     <aside id="info" hidden aria-live="polite"><button class="x" id="infoClose" aria-label="Đóng">×</button><h2 id="infoT"></h2><p id="infoD"></p></aside>
-    <div id="howto" hidden><button id="howtoX" aria-label="Đóng">×</button><span id="howtoT"></span></div>
-    <div id="engrave" hidden>
-      <label for="engText">Lời chúc khắc nổi trên bảng vàng (tự xuống hàng)</label>
-      <form id="engForm"><input id="engText" maxlength="42" autocomplete="off"><button class="btn main" style="min-width:0;padding:0 14px">Khắc</button></form>
-    </div>
-  </section>
   <div id="menu" hidden role="listbox"><div id="menuT"></div><div id="menuL"></div></div>
-  <div class="dock">
     <div class="hid">
       <select id="objSel"></select>
       <select id="timerSel"><option value="0">Tắt (giữ nguyên)</option><option value="5">Mỗi 5 giây</option><option value="30">Mỗi 30 giây</option><option value="60">Mỗi 60 giây</option><option value="300">Mỗi 5 phút</option></select>
       <select id="songSel"></select>
       <select id="fxSel"></select>
     </div>
-    <div class="bar">
+    <div class="bar" id="bar">
       <button class="ib" id="bObj" aria-label="Chọn vật pha lê" title="Chọn vật pha lê"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/></g></svg></button>
       <button class="ib" id="bTimer" aria-label="Đổi vật ngẫu nhiên theo giờ" title="Đổi vật ngẫu nhiên theo giờ"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.7 1.7M9.5 3h5M12 3v3"/></g></svg></button>
       <button class="ib" id="bSong" aria-label="Chọn bài nhạc" title="Chọn bài nhạc"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17.5V5.5l10-2v12"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></g></svg></button>
@@ -91,7 +82,12 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <button class="ib" id="resetBtn" aria-label="Góc nhìn đầu" title="Góc nhìn đầu"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12C5.5 7.5 8.5 5.5 12 5.5s6.5 2 8.5 6.5c-2 4.5-5 6.5-8.5 6.5S5.5 16.5 3.5 12z"/><circle cx="12" cy="12" r="2.8"/></g></svg></button>
       <button class="ib" id="installBtn" aria-label="Cài app ra màn hình chính" title="Cài app ra màn hình chính"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></g></svg></button>
     </div>
-  </div>
+    <div id="howto" hidden><button id="howtoX" aria-label="Đóng">×</button><span id="howtoT"></span></div>
+    <div id="engrave" hidden>
+      <label for="engText">Lời chúc khắc nổi trên bảng vàng (tự xuống hàng)</label>
+      <form id="engForm"><input id="engText" maxlength="42" autocomplete="off"><button class="btn main" style="min-width:0;padding:0 14px">Khắc</button></form>
+    </div>
+  </section>
 </div>
 <div id="err"><p>Máy này chưa mở được đồ họa 3D (WebGL). Thử mở bằng Chrome hoặc Safari bản mới nhé.</p></div>
 
@@ -172,7 +168,7 @@ part('box','Đế pha lê','Đế trong suốt, bo tròn mọi góc để nhìn 
 
 const rose = 0xf2c15a, ice = 0xe6b84a, gold = 0xffcf5c, mint = 0xf0c866; // tất cả bộ máy: vàng ánh kim
 
-const PLH = .8, WH = 4.8, Hb = 2.85, GAP = -.2, OBJ_H = 10.4, FL = .2, SLAB = .16;
+const PLH = .8, WH = 4.8, Hb = 2.85, GAP = -.2, OBJ_H = 10.4, FL = .2, SLAB = .5;
 let userBoxChange = false;
 const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64,64,4,64,64,64); gr.addColorStop(0,'rgba(255,190,225,.75)'); gr.addColorStop(.5,'rgba(190,225,255,.25)'); gr.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0,0,128,128); return new THREE.CanvasTexture(c); })();
 const glowMesh = new THREE.Mesh(new THREE.PlaneGeometry(10, 10).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({map:glowTex, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, opacity:.8}));
@@ -646,11 +642,25 @@ function openMenu(id){
   const L = $('menuL'); L.innerHTML = '';
   [...sel.options].forEach(o => { const b = document.createElement('button'); b.textContent = o.textContent; if(o.value === sel.value) b.classList.add('on');
     b.onclick = () => { sel.value = o.value; sel.dispatchEvent(new Event('change')); closeMenu(); }; L.appendChild(b); });
+  { const H = renderer.domElement.clientHeight, top = Math.min(...BTNS.map(b => b._y || H)); $('menu').style.bottom = Math.max(8, H - top + 10) + 'px'; $('menu').style.maxHeight = Math.max(120, top - 20) + 'px'; }
   $('menu').hidden = false; const on = L.querySelector('.on'); if(on) on.scrollIntoView({block:'center'});
 }
 Object.keys(MENUS).forEach(id => { $(id).onclick = () => openMenu(id); });
 renderer.domElement.addEventListener('pointerdown', closeMenu);
-new ResizeObserver(() => document.documentElement.style.setProperty('--dockh', document.querySelector('.dock').offsetHeight + 'px')).observe(document.querySelector('.dock'));
+/* nút nằm trên cạnh dưới hộp: bám theo mặt đế đang quay về phía người xem */
+const BTNS = [...$('bar').children], FACES = [[0,0,1],[0,0,-1],[1,0,0],[-1,0,0]], _pv = new THREE.Vector3();
+const scr = (x, y, z) => { _pv.set(x, y, z).project(camera); return [(_pv.x*.5 + .5)*renderer.domElement.clientWidth, (-_pv.y*.5 + .5)*renderer.domElement.clientHeight]; };
+function layoutBar(){
+  let best = FACES[0], bs = -9; const cp = camera.position;
+  for(const n of FACES){ const cx = n[0]*BW/2, cz = n[2]*BD/2, l = Math.hypot(cp.x - cx, cp.y - SLAB/2, cp.z - cz), s = ((cp.x - cx)*n[0] + (cp.z - cz)*n[2])/l; if(s > bs){ bs = s; best = n; } }
+  const tx = -best[2], tz = best[0], half = (best[0] ? BD : BW)/2, cx = best[0]*BW/2, cz = best[2]*BD/2, N = BTNS.length;
+  const P = i => { const u = ((i + .5)/N*2 - 1)*half*.95; return [cx + tx*u, cz + tz*u]; };
+  let flip = false; { const a = P(0), b = P(N - 1); flip = scr(a[0], SLAB/2, a[1])[0] > scr(b[0], SLAB/2, b[1])[0]; }
+  const a0 = P(0), a1 = P(1), s0 = scr(a0[0], SLAB/2, a0[1]), s1 = scr(a1[0], SLAB/2, a1[1]), spacing = Math.hypot(s1[0] - s0[0], s1[1] - s0[1]);
+  const tp = scr(a0[0], SLAB*.92, a0[1]), bt = scr(a0[0], SLAB*.08, a0[1]), thick = Math.hypot(tp[0] - bt[0], tp[1] - bt[1]);
+  const sz = Math.max(26, Math.min(46, thick*.86, spacing*.94));
+  BTNS.forEach((b, k) => { const q = P(flip ? N - 1 - k : k), s = scr(q[0], SLAB/2, q[1]); b.style.width = b.style.height = sz + 'px'; b.style.transform = `translate(${(s[0] - sz/2).toFixed(1)}px, ${(s[1] - sz/2).toFixed(1)}px)`; b._y = s[1] - sz/2; });
+}
 /* ---------- Cài app ra màn hình chính (PWA) ---------- */
 let installEv = null;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -703,7 +713,7 @@ function frame(now){
   if(selected !== 'box'){ const bl = parts.box.lines; for(let k = 0; k < bl.length; k++) bl[k].color.setHSL((now*.00004 + k*.09) % 1, .55, .84); }
   glowMesh.material.opacity = .65 + .2*Math.sin(now/1100);
   orbit.position.set(Math.cos(now*.0004)*7, 4.5 + Math.sin(now*.0003)*2, Math.sin(now*.0004)*7);
-  controls.update();
+  controls.update(); layoutBar();
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
