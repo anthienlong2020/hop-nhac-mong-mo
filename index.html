@@ -388,8 +388,10 @@ function fitObj(){
     const ar = t.image.width/t.image.height, mh = FISH_MAX_H, mw = FISH_MAX_W;
     let h = mh, w = h*ar; if(w > mw){ w = mw; h = w/ar; } s.scale.set(w, h, 1); }
 }
+let noObj = false;
+function setNoObj(on, save = true){ noObj = on; if(on){ $('objSel').value = 'none'; if(save) store.set('obj', 'none'); } }
 function showObj(i, save = true){
-  if(i === curObj || !OBJS[i]) return; curObj = i; objT0 = performance.now();
+  if((i === curObj && !noObj) || !OBJS[i]) return; noObj = false; curObj = i; objT0 = performance.now();
   $('objSel').value = String(i);
   if(save) store.set('obj', OBJS[i].file);
   objTex(i).then(t => { if(curObj !== i || !t) return;
@@ -403,7 +405,7 @@ const idb = () => new Promise((res, rej) => { const q = indexedDB.open('hnmm', 2
 const idbAll = async () => { try { const d = await idb(); return await new Promise(r => { const q = d.transaction('imgs').objectStore('imgs').getAll(); q.onsuccess = () => r(q.result || []); q.onerror = () => r([]); }); } catch(_){ return []; } };
 const idbPut = async rec => { try { const d = await idb(); d.transaction('imgs', 'readwrite').objectStore('imgs').put(rec); } catch(_){} };
 function buildObjMenu(){
-  $('objSel').innerHTML = '<option value="rand">🎲 Ngẫu nhiên</option>' + OBJS.map((o, i) => `<option value="${i}">${o.blob ? '🖼 ' : ''}${o.name.replace(/</g, '&lt;')}</option>`).join('') + '<option value="add">➕ Thêm ảnh của bạn…</option>';
+  $('objSel').innerHTML = '<option value="rand">🎲 Ngẫu nhiên</option>' + '<option value="none">🚫 Không ảnh (nghe nhạc, tiết kiệm pin)</option>' + OBJS.map((o, i) => `<option value="${i}">${o.blob ? '🖼 ' : ''}${o.name.replace(/</g, '&lt;')}</option>`).join('') + '<option value="add">➕ Thêm ảnh của bạn…</option>';
 }
 function cutout(img){
   const S = 1024, k = Math.min(1, S/Math.max(img.width, img.height)), w = Math.max(8, Math.round(img.width*k)), h = Math.max(8, Math.round(img.height*k));
@@ -455,10 +457,10 @@ async function initObjs(list){
   const U = (await idbAll()).sort((a, b) => a.id < b.id ? -1 : 1).map(r => ({file:'user:' + r.id, name:r.name, blob:r.blob}));
   OBJS = BASEOBJS.concat(U); buildObjMenu();
   const saved = store.get('obj', ''), k = OBJS.findIndex(o => o.file === saved);
-  if(k >= 0) showObj(k, false); else randomObj();
+  if(saved === 'none'){ curObj = 0; setNoObj(true, false); } else if(k >= 0) showObj(k, false); else randomObj();
 }
 fetch('vat/danh-sach.json', {cache:'no-cache'}).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(initObjs).catch(() => initObjs(FALLBACK));
-$('objSel').onchange = e => { const v = e.target.value; if(v === 'add'){ e.target.value = String(Math.max(0, curObj)); picker.click(); } else if(v === 'rand') randomObj(); else showObj(+v); };
+$('objSel').onchange = e => { const v = e.target.value; if(v === 'add'){ e.target.value = String(Math.max(0, curObj)); picker.click(); } else if(v === 'rand') randomObj(); else if(v === 'none') setNoObj(true); else showObj(+v); };
 /* ---- Bài nhạc của người dùng: lưu trong trình duyệt (IndexedDB 'songs'); cuộn lược gảy theo âm thanh thật ---- */
 var UA = null, UAn = null, UAurl = '', uaBuf = null, uaEma = [], uaLast = [];
 const NSONG0 = SONGS.length;
@@ -973,6 +975,7 @@ document.addEventListener('visibilitychange', () => { if(ac && playing && ac.sta
 window.addEventListener('blur', () => { if(ac && playing && ac.state !== 'running') ac.resume(); });
 function frame(now){
   requestAnimationFrame(frame);
+  if(noObj && now - last < 30) return;
   const dt = Math.min(.05, (now-last)/1000); last = now;
   if(playing && ac){
     beat = startBeat + Math.max(0, ac.currentTime - startT) * BPS;
@@ -993,10 +996,10 @@ function frame(now){
     th.g.rotation.x = tt < 1.2 ? -.09*Math.exp(-tt*5)*Math.cos(tt*70) : 0;
   }
   /* vật lơ lửng: trôi lên xuống, đổi vật ngẫu nhiên theo giờ đã chọn, chuyển cảnh mờ dần */
-  if(timerSec > 0 && OBJS.length > 1 && now - objT0 > timerSec*1000) randomObj();
+  if(!noObj && timerSec > 0 && OBJS.length > 1 && now - objT0 > timerSec*1000) randomObj();
   fade = Math.min(1, fade + dt/.9);
   const fy = MTOP - .15 + .08*(1 + Math.sin(now/900)) + .12*pulse;   // chỉ nhún lên, luôn chạm bộ máy
-  objSpr.forEach((s, k) => { const on = k === front; s.material.opacity = on ? fade : 1 - fade; s.visible = s.material.opacity > .01 && !!s.material.map; s.position.set(0, fy, 0); });
+  objSpr.forEach((s, k) => { const on = k === front; s.material.opacity = on ? fade : 1 - fade; s.visible = !noObj && s.material.opacity > .01 && !!s.material.map; s.position.set(0, fy, 0); });
   updateFx(dt, now); updateEnergy(dt, now); updateNotes(dt);
   if(selected !== 'box'){ const bl = parts.box.lines; for(let k = 0; k < bl.length; k++) bl[k].color.setHSL((now*.00004 + k*.09) % 1, .55, .84); }
   glowMesh.material.opacity = .65 + .2*Math.sin(now/1100);
