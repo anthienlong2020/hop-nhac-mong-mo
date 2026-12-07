@@ -320,7 +320,7 @@ const baseMat = glass(parts.box, 0xdcefff, .13, {depthWrite:false, roughness:.6,
   fresRef = fres;
   const base = add(parts.box, geo, fres, scene, false); base.renderOrder = 5;
   machine.position.set(0, 0, 0); machine.scale.setScalar(1); machine.updateMatrixWorld(true);
-  machine.scale.setScalar(.31); machine.updateMatrixWorld(true);
+  machine.scale.setScalar(.52); machine.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(machine), c = bb.getCenter(new THREE.Vector3());
   machine.position.set(-c.x, SLAB + .02 - bb.min.y, -c.z);
 }
