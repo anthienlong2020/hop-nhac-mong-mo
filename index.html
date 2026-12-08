@@ -513,15 +513,17 @@ function cutout(img){
     while(st.length){ const q = st.pop(), x = q % w, y = (q/w)|0; A[q] = 0;
       for(const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X = x+dx, Y = y+dy; if(X < 0 || Y < 0 || X >= w || Y >= h) continue; const n = Y*w + X; if(!seen[n] && near(n, 52)){ seen[n] = 1; st.push(n); } } }
     // lỗ nền KÍN bên trong vật (giữa vòng thân cuộn, dưới cằm, kẽ móng...): loang từ viền không tới được -> tìm vùng màu nền đủ lớn rồi bỏ
-    const tight = 30, minA = 12;   // lỗ nền thật: gần như TRÙNG màu nền (lệch TB < 12); vệt sáng trên vật (ngà, ngọc) lệch 20+ -> giữ
+    const tight = 30; let minA = 12, nCand = 0; const HOLES = [];   // lỗ nền thật: gần như TRÙNG màu nền (lệch TB < 12); vệt sáng trên vật (ngà, ngọc) lệch 20+ -> giữ
     for(let q0 = 0; q0 < w*h; q0++){ if(seen[q0] || !near(q0, tight)) continue;
       const reg = [q0]; seen[q0] = 1;
       for(let k = 0; k < reg.length; k++){ const q = reg[k], x = q % w, y = (q/w)|0;
         for(const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X = x+dx, Y = y+dy; if(X < 0 || Y < 0 || X >= w || Y >= h) continue; const n = Y*w + X; if(!seen[n] && near(n, tight)){ seen[n] = 1; reg.push(n); } } }
-      if(reg.length < minA) continue;
+      if(reg.length < minA) continue; nCand++;
       const dist = q => Math.min(Math.hypot(px[q*4] - C1[0], px[q*4+1] - C1[1], px[q*4+2] - C1[2]), Math.hypot(px[q*4] - C2[0], px[q*4+1] - C2[1], px[q*4+2] - C2[2]));
       let s1 = 0, s2 = 0, sd = 0; for(const q of reg){ const L = lum(q); s1 += L; s2 += L*L; sd += dist(q); } if(sd/reg.length >= 12) continue;   // nền thật thì phẳng màu; vệt sáng trên vật có độ chuyển -> giữ lại
-      const mu = s1/reg.length; if(Math.sqrt(Math.max(0, s2/reg.length - mu*mu)) < 13) for(const q of reg) A[q] = 0; }
+      const mu = s1/reg.length; if(Math.sqrt(Math.max(0, s2/reg.length - mu*mu)) < 13) HOLES.push(reg); }
+    /* Vật pha lê trắng có RẤT NHIỀU đốm sáng trắng nhỏ bên trong thân (giống màu nền): nếu có >100 vùng trắng kín thì chỉ bỏ lỗ LỚN (>=0.04% ảnh), đốm nhỏ giữ lại */
+    { const big = nCand > 100 ? w*h*.0004 : 0; for(const reg of HOLES) if(reg.length >= big) for(const q of reg) A[q] = 0; }
     for(let r = 0; r < 1; r++){ const B = A.slice(); for(let y = 1; y < h-1; y++) for(let x = 1; x < w-1; x++){ let s = 0; for(let j = -1; j <= 1; j++) for(let i = -1; i <= 1; i++) s += B[(y+j)*w + x+i]; A[y*w + x] = s/9; } }
   } else {                                // cảnh/nhà/thiên nhiên: viền mờ hình elip hòa vào nền
     for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){ const d = Math.hypot((x/w - .5)/.5, (y/h - .5)/.5), a = Math.min(1, Math.max(0, (1.0 - d)/.22)); A[y*w + x] = a*a*(3 - 2*a); }
