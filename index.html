@@ -472,8 +472,10 @@ function cutout(img){
     const near2 = new Uint8Array(w*h); for(let r = 0; r < 3; r++){ const cur = r ? near2.slice() : bgm.slice(); for(let y = 1; y < h-1; y++) for(let x = 1; x < w-1; x++){ const q = y*w + x; if(cur[q]) continue; if(cur[q-1] || cur[q+1] || cur[q-w] || cur[q+w]) near2[q] = 1; } for(let q = 0; q < w*h; q++) if(cur[q] && !bgm[q]) near2[q] = 1; if(!r) for(let q = 0; q < w*h; q++) if(bgm[q]) near2[q] = 2; }
     for(let q = 0; q < w*h; q++){
       if(bgm[q]){ A[q] = 0; continue; }
-      if(near2[q]){ const e = exc(q); A[q] = e >= K1 ? 0 : e <= K0 ? 1 : 1 - (e - K0)/(K1 - K0);
-        if(e > 0){ const cap = Math.max(px[q*4 + oc[0]], px[q*4 + oc[1]]); px[q*4 + dc] = Math.min(px[q*4 + dc], cap + 6); } }   // khử viền xanh
+      const e = exc(q);
+      if(near2[q]){ A[q] = e >= K1 ? 0 : e <= K0 ? 1 : 1 - (e - K0)/(K1 - K0); }
+      /* khử ám màu nền trên TOÀN thân vật (kính pha lê phản chiếu phông xanh): kênh nền không được vượt 2 kênh còn lại quá 3 */
+      if(e > 3){ const cap = Math.max(px[q*4 + oc[0]], px[q*4 + oc[1]]); px[q*4 + dc] = Math.min(px[q*4 + dc], cap + 3); }
     }
   } else if(UNI){
     /* Nền phẳng một màu (trắng, xanh nhạt...) và vật có thể TRONG SUỐT (kính pha lê, hay phản chiếu màu nền):
