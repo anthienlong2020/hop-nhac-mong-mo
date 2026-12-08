@@ -594,7 +594,7 @@ function uaPluck(now){   // mỗi răng lược nghe một dải tần; có "nh�
   }
 }
 async function addSongFile(f){
-  if(!f) return; if(f.size > 20e6){ alert('Tệp nhạc lớn hơn 20MB, L chọn tệp nhẹ hơn nhé.'); return; }
+  if(!f) return; if(f.size > 200e6){ alert('Tệp nhạc lớn hơn 200MB, L chọn tệp nhẹ hơn nhé.'); return; } if(f.size > 30e6 && !confirm('Tệp nhạc này nặng ' + Math.round(f.size/1048576) + ' MB và sẽ chiếm dung lượng bộ nhớ của app trên máy này (xóa được bất cứ lúc nào bằng nút 🗑). Vẫn nạp?')) return;
   const id = Date.now().toString(36), name = (f.name || 'Bài của bạn').replace(/\.[a-z0-9]+$/i, '').slice(0, 40), blob = new Blob([f], {type:f.type || 'audio/mpeg'});
   await idbS('readwrite', st => st.put({id, name, blob}));
   SONGS.push({name, user:true, id, blob, bpm:96, loop:24, base:0, notes:[]}); buildSongMenu(); setSong(SONGS.length - 1);
