@@ -1258,7 +1258,7 @@ function frame(now){
   renderer.render(scene, camera);
 }
 /* ---------- Video của người dùng: chế độ XEM PHIM toàn màn hình (ẩn hộp nhạc), phát offline từ tệp trong máy ---------- */
-var vidOn = false, vidEl = null, vidOv = null, vidSaveBtn = null, vidMuted = false, vidBlob = null, vidName = '', vidSavedId = null, vidURL = '', vidHideT = 0;
+var ytEl = null, vidOn = false, vidEl = null, vidOv = null, vidSaveBtn = null, vidMuted = false, vidBlob = null, vidName = '', vidSavedId = null, vidURL = '', vidHideT = 0;
 const VID_MAX = 200*1024*1024, mbOf = n => (n/1048576 < 10 ? (n/1048576).toFixed(1) : Math.round(n/1048576)) + ' MB';
 const idbV = async (mode, fn) => { try { const d = await idb(); return await new Promise(r => { const st = d.transaction('vids', mode).objectStore('vids'), q = fn(st); if(q){ q.onsuccess = () => r(q.result); q.onerror = () => r(null); } else r(null); }); } catch(_){ return null; } };
 function ensureVid(){
@@ -1271,11 +1271,13 @@ function ensureVid(){
   bar.appendChild(mkB('✕ Đóng', () => stopVideo())); bar.appendChild(vidSaveBtn);
   const wake = () => { bar.style.opacity = 1; clearTimeout(vidHideT); vidHideT = setTimeout(() => { if(!vidEl.paused) bar.style.opacity = 0; }, 3000); };
   ['pointermove', 'pointerdown', 'touchstart'].forEach(ev => vidOv.addEventListener(ev, wake, {passive:true})); vidEl.addEventListener('pause', () => { bar.style.opacity = 1; }); vidEl.addEventListener('play', wake);
+  ytEl = document.createElement('iframe'); ytEl.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen'); ytEl.setAttribute('allowfullscreen', ''); ytEl.title = 'Kênh YouTube của tác giả'; ytEl.style.cssText = 'width:100%;height:100%;border:0;display:none;background:#000'; vidOv.appendChild(ytEl);
   vidOv.appendChild(vidEl); vidOv.appendChild(bar); document.body.appendChild(vidOv);
   addEventListener('keydown', e => { if(e.key === 'Escape' && vidOn) stopVideo(); });
 }
 function stopVideo(){
   if(vidEl){ try { vidEl.pause(); vidEl.removeAttribute('src'); vidEl.load(); } catch(_){} }
+  if(ytEl){ ytEl.src = 'about:blank'; ytEl.style.display = 'none'; } if(vidEl) vidEl.style.display = '';
   if(vidOv) vidOv.style.display = 'none';
   if(vidURL){ URL.revokeObjectURL(vidURL); vidURL = ''; }
   vidOn = false; vidBlob = null; vidSavedId = null; clearTimeout(vidHideT);
@@ -1287,6 +1289,15 @@ function playVideo(blob, name, savedId){
   vidEl.onerror = () => { stopVideo(); alert('Máy này chưa mở được định dạng video đó. L thử video MP4 (H.264) nhé.'); };
   vidEl.src = vidURL; vidEl.muted = false; vidEl.volume = 1; vidSaveBtn.hidden = !!vidSavedId; vidOv.style.display = 'flex'; vidOn = true;
   const p = vidEl.play(); if(p && p.catch) p.catch(() => { vidEl.muted = true; vidEl.play().catch(() => {}); });
+}
+const YT_LIST = 'UUPjIQoCRrsJakIfJ1xDvv9Q';   /* danh sách "tải lên" của kênh Chuyện nhân văn Ai kể! (UC… -> UU…) */
+function playYT(){
+  if(!navigator.onLine){ alert('Xem kênh YouTube cần có mạng, L bật Wi-Fi hoặc 4G nhé.'); return; }
+  stopVideo(); ensureVid();
+  if(playing) setPlay(false);
+  vidEl.style.display = 'none'; vidSaveBtn.hidden = true; ytEl.style.display = 'block';
+  ytEl.src = 'https://www.youtube-nocookie.com/embed/videoseries?list=' + YT_LIST + '&rel=0&playsinline=1&autoplay=1';
+  vidOv.style.display = 'flex'; vidOn = true;
 }
 function animVid(){ }
 const vidPicker = document.createElement('input'); vidPicker.type = 'file'; vidPicker.accept = 'video/*,.mp4,.m4v,.mov,.webm'; vidPicker.hidden = true; document.body.appendChild(vidPicker);
@@ -1304,6 +1315,7 @@ async function saveVideo(){
 async function buildVidMenu(L){
   const mk = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; L.appendChild(b); return b; };
   mk('📂 Chọn video từ máy để xem (xem tạm, không tốn dung lượng)…', () => { closeMenu(); vidPicker.click(); });
+  mk('▶ Xem kênh YouTube của tác giả (cần mạng)', () => { closeMenu(); playYT(); });
   const list = (await idbV('readonly', st => st.getAll())) || []; if(menuOpen !== 'bVid') return;
   list.sort((a, b) => a.id < b.id ? -1 : 1).forEach(r => {
     const b = document.createElement('button'); const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = '🎬 ' + r.name + ' · ' + mbOf(r.size || r.blob.size); b.appendChild(nm);
