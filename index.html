@@ -1239,7 +1239,7 @@ const VID_MAX = 200*1024*1024, mbOf = n => (n/1048576 < 10 ? (n/1048576).toFixed
 const idbV = async (mode, fn) => { try { const d = await idb(); return await new Promise(r => { const st = d.transaction('vids', mode).objectStore('vids'), q = fn(st); if(q){ q.onsuccess = () => r(q.result); q.onerror = () => r(null); } else r(null); }); } catch(_){ return null; } };
 function ensureVid(){
   if(vidEl) return;
-  vidOv = document.createElement('div'); vidOv.id = 'vidFull'; vidOv.hidden = true; vidOv.style.cssText = 'position:fixed;inset:0;z-index:60;background:#000;display:flex;align-items:center;justify-content:center';
+  vidOv = document.createElement('div'); vidOv.id = 'vidFull'; vidOv.style.cssText = 'position:fixed;inset:0;z-index:60;background:#000;display:none;align-items:center;justify-content:center';
   vidEl = document.createElement('video'); vidEl.playsInline = true; vidEl.setAttribute('playsinline', ''); vidEl.controls = true; vidEl.loop = false; vidEl.preload = 'auto'; vidEl.style.cssText = 'width:100%;height:100%;object-fit:contain;background:#000;outline:none';
   const bar = document.createElement('div'); bar.style.cssText = 'position:absolute;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;justify-content:space-between;gap:8px;pointer-events:none;transition:opacity .4s';
   const mkB = (t, fn) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'pointer-events:auto;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:9px 16px;font:600 14px/1 system-ui,sans-serif;cursor:pointer'; b.onclick = fn; return b; };
@@ -1252,7 +1252,7 @@ function ensureVid(){
 }
 function stopVideo(){
   if(vidEl){ try { vidEl.pause(); vidEl.removeAttribute('src'); vidEl.load(); } catch(_){} }
-  if(vidOv) vidOv.hidden = true;
+  if(vidOv) vidOv.style.display = 'none';
   if(vidURL){ URL.revokeObjectURL(vidURL); vidURL = ''; }
   vidOn = false; vidBlob = null; vidSavedId = null; clearTimeout(vidHideT);
 }
@@ -1261,7 +1261,7 @@ function playVideo(blob, name, savedId){
   if(playing) setPlay(false);   // xem phim thì nhạc hộp tự tắt
   vidURL = URL.createObjectURL(blob); vidBlob = blob; vidName = name; vidSavedId = savedId || null;
   vidEl.onerror = () => { stopVideo(); alert('Máy này chưa mở được định dạng video đó. L thử video MP4 (H.264) nhé.'); };
-  vidEl.src = vidURL; vidEl.muted = false; vidEl.volume = 1; vidSaveBtn.hidden = !!vidSavedId; vidOv.hidden = false; vidOn = true;
+  vidEl.src = vidURL; vidEl.muted = false; vidEl.volume = 1; vidSaveBtn.hidden = !!vidSavedId; vidOv.style.display = 'flex'; vidOn = true;
   const p = vidEl.play(); if(p && p.catch) p.catch(() => { vidEl.muted = true; vidEl.play().catch(() => {}); });
 }
 function animVid(){ }
