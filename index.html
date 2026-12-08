@@ -451,6 +451,63 @@ function cutout(img){
   const C1 = cen(sb.slice(0, sb.length >> 1)), C2 = cen(sb.slice(sb.length >> 1));   // 2 màu nền (nền ô vuông caro hoặc đơn sắc)
   const near = (q, tol) => Math.min(Math.hypot(px[q*4] - C1[0], px[q*4+1] - C1[1], px[q*4+2] - C1[2]), Math.hypot(px[q*4] - C2[0], px[q*4+1] - C2[1], px[q*4+2] - C2[2])) < tol;
   const okShare = bd.filter(q => near(q, 46)).length / bd.length;
+  // Phông màu thuần (xanh lá / xanh dương chroma-key): khóa theo ĐỘ VƯỢT TRỘI của kênh nền so với 2 kênh còn lại.
+  // Kính pha lê phản chiếu màu nền nên chỗ ngả xanh bên trong thân vẫn có độ vượt thấp -> được giữ.
+  const bdm = ch => { const a = bd.map(q => px[q*4 + ch]).sort((u, v) => u - v); return a[a.length >> 1]; }, BM = [bdm(0), bdm(1), bdm(2)];
+  const dc = BM.indexOf(Math.max(...BM)), oc = [0, 1, 2].filter(c => c !== dc), bgExc = BM[dc] - Math.max(BM[oc[0]], BM[oc[1]]);
+  const CHROMA = bgExc > 110 && okShare > .6, UNI = !CHROMA && okShare > .8 && Math.min(BM[0], BM[1], BM[2]) < 238 && Math.hypot(C1[0]-C2[0], C1[1]-C2[1], C1[2]-C2[2]) < 30;
+  if(CHROMA){
+    const exc = q => px[q*4 + dc] - Math.max(px[q*4 + oc[0]], px[q*4 + oc[1]]), K1 = bgExc*.62, K0 = bgExc*.22;   // >K1: chắc chắn nền; <K0: chắc chắn vật
+    const key = new Uint8Array(w*h), reg0 = []; for(let q = 0; q < w*h; q++) if(exc(q) > K1) key[q] = 1;
+    const seen = new Uint8Array(w*h), st = []; for(const q of bd) if(key[q] && !seen[q]){ seen[q] = 1; st.push(q); }
+    const bgm = new Uint8Array(w*h);
+    while(st.length){ const q = st.pop(), x = q % w, y = (q/w)|0; bgm[q] = 1;
+      for(const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X = x+dx, Y = y+dy; if(X < 0 || Y < 0 || X >= w || Y >= h) continue; const n = Y*w + X; if(!seen[n] && key[n]){ seen[n] = 1; st.push(n); } } }
+    // lỗ nền kín: vùng key LỚN và rất "xanh thuần" (vượt trội TB gần bằng nền)
+    for(let q0 = 0; q0 < w*h; q0++){ if(!key[q0] || seen[q0]) continue; const reg = [q0]; seen[q0] = 1; let se = 0;
+      for(let k = 0; k < reg.length; k++){ const q = reg[k], x = q % w, y = (q/w)|0; se += exc(q);
+        for(const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ const X = x+dx, Y = y+dy; if(X < 0 || Y < 0 || X >= w || Y >= h) continue; const n = Y*w + X; if(!seen[n] && key[n]){ seen[n] = 1; reg.push(n); } } }
+      if(reg.length >= 20 && se/reg.length > bgExc*.85) for(const q of reg) bgm[q] = 1; }
+    // mép mềm: pixel kề vùng nền, alpha theo độ vượt trội; khử màu tràn (spill) của kênh nền
+    const near2 = new Uint8Array(w*h); for(let r = 0; r < 3; r++){ const cur = r ? near2.slice() : bgm.slice(); for(let y = 1; y < h-1; y++) for(let x = 1; x < w-1; x++){ const q = y*w + x; if(cur[q]) continue; if(cur[q-1] || cur[q+1] || cur[q-w] || cur[q+w]) near2[q] = 1; } for(let q = 0; q < w*h; q++) if(cur[q] && !bgm[q]) near2[q] = 1; if(!r) for(let q = 0; q < w*h; q++) if(bgm[q]) near2[q] = 2; }
+    for(let q = 0; q < w*h; q++){
+      if(bgm[q]){ A[q] = 0; continue; }
+      if(near2[q]){ const e = exc(q); A[q] = e >= K1 ? 0 : e <= K0 ? 1 : 1 - (e - K0)/(K1 - K0);
+        if(e > 0){ const cap = Math.max(px[q*4 + oc[0]], px[q*4 + oc[1]]); px[q*4 + dc] = Math.min(px[q*4 + dc], cap + 6); } }   // khử viền xanh
+    }
+  } else if(UNI){
+    /* Nền phẳng một màu (trắng, xanh nhạt...) và vật có thể TRONG SUỐT (kính pha lê, hay phản chiếu màu nền):
+       1) M = pixel gần màu nền; 2) xói mòn M r px -> cắt đứt các khe hẹp nối nền ra bên trong thân vật;
+       3) giữ mảnh nền chạm viền, hoặc mảnh lớn kín mà RẤT trùng màu nền (lỗ giữa các xúc tu); mảnh khác = thân kính -> giữ;
+       4) nở ngược r px trong M; 5) viền mềm; 6) bỏ mảnh nhỏ lạc (dấu sao Gemini). */
+    const tol = 20, r = Math.max(3, Math.round(Math.max(w, h)*.005)), nn = (2*r + 1), N = w*h, dist = new Float32Array(N), M = new Uint8Array(N);
+    for(let q = 0; q < N; q++){ const d = Math.hypot(px[q*4] - BM[0], px[q*4+1] - BM[1], px[q*4+2] - BM[2]); dist[q] = d; if(d < tol) M[q] = 1; }
+    const box = (src, rr, pv) => { const n = 2*rr + 1, tmp = new Int32Array(N), out = new Int32Array(N);
+      for(let y = 0; y < h; y++){ const row = y*w; let s = 0; for(let i = -rr; i <= rr; i++) s += (i < 0 || i >= w) ? pv : src[row + i]; tmp[row] = s;
+        for(let x = 1; x < w; x++){ s += ((x + rr >= w) ? pv : src[row + x + rr]) - ((x - rr - 1 < 0) ? pv : src[row + x - rr - 1]); tmp[row + x] = s; } }
+      for(let x = 0; x < w; x++){ let s = 0; for(let j = -rr; j <= rr; j++) s += (j < 0 || j >= h) ? pv*n : tmp[j*w + x]; out[x] = s;
+        for(let y = 1; y < h; y++){ s += ((y + rr >= h) ? pv*n : tmp[(y + rr)*w + x]) - ((y - rr - 1 < 0) ? pv*n : tmp[(y - rr - 1)*w + x]); out[y*w + x] = s; } }
+      return out; };
+    const Ec = box(M, r, 1), E = new Uint8Array(N); for(let q = 0; q < N; q++) if(Ec[q] === nn*nn) E[q] = 1;
+    const comp = new Int32Array(N), seeds = new Uint8Array(N), stk = []; let nc = 0;
+    for(let q0 = 0; q0 < N; q0++){ if(!E[q0] || comp[q0]) continue; nc++; const mem = [q0]; comp[q0] = nc; let sd = 0, touch = false;
+      for(let k = 0; k < mem.length; k++){ const q = mem[k], x = q % w, y = (q/w)|0; sd += dist[q]; if(x === 0 || y === 0 || x === w-1 || y === h-1) touch = true;
+        if(x > 0 && E[q-1] && !comp[q-1]){ comp[q-1] = nc; mem.push(q-1); } if(x < w-1 && E[q+1] && !comp[q+1]){ comp[q+1] = nc; mem.push(q+1); }
+        if(y > 0 && E[q-w] && !comp[q-w]){ comp[q-w] = nc; mem.push(q-w); } if(y < h-1 && E[q+w] && !comp[q+w]){ comp[q+w] = nc; mem.push(q+w); } }
+      if(touch || (mem.length >= N*.0004 && sd/mem.length < 7)) for(const q of mem) seeds[q] = 1; }
+    const Dc = box(seeds, r, 0), bgm = new Uint8Array(N); for(let q = 0; q < N; q++) if(Dc[q] > 0 && M[q]) bgm[q] = 1;
+    const Bc = box(bgm, 3, 0);
+    for(let q = 0; q < N; q++){ if(bgm[q]){ A[q] = 0; continue; } if(Bc[q] > 0){ const t = (dist[q] - 6)/(tol + 4); A[q] = t < 0 ? 0 : t > 1 ? 1 : t; } }
+    { const B = A.slice(); for(let y = 1; y < h-1; y++) for(let x = 1; x < w-1; x++){ const q = y*w + x; if(B[q] === 1 && B[q-1] === 1 && B[q+1] === 1 && B[q-w] === 1 && B[q+w] === 1 && B[q-w-1] === 1 && B[q-w+1] === 1 && B[q+w-1] === 1 && B[q+w+1] === 1) continue;
+        A[q] = (B[q]*2 + B[q-1] + B[q+1] + B[q-w] + B[q+w] + (B[q-w-1] + B[q-w+1] + B[q+w-1] + B[q+w+1])*.5)/6; } }
+    { const cl = new Int32Array(N), sizes = [0]; let m = 0;   // bỏ mảnh nhỏ lạc (watermark)
+      for(let q0 = 0; q0 < N; q0++){ if(A[q0] <= .5 || cl[q0]) continue; m++; const mem = [q0]; cl[q0] = m;
+        for(let k = 0; k < mem.length; k++){ const q = mem[k], x = q % w, y = (q/w)|0;
+          if(x > 0 && A[q-1] > .5 && !cl[q-1]){ cl[q-1] = m; mem.push(q-1); } if(x < w-1 && A[q+1] > .5 && !cl[q+1]){ cl[q+1] = m; mem.push(q+1); }
+          if(y > 0 && A[q-w] > .5 && !cl[q-w]){ cl[q-w] = m; mem.push(q-w); } if(y < h-1 && A[q+w] > .5 && !cl[q+w]){ cl[q+w] = m; mem.push(q+w); } } sizes.push(mem.length); }
+      const mx = Math.max(0, ...sizes), kp = new Uint8Array(N); for(let q = 0; q < N; q++){ const c = cl[q]; if(c && sizes[c] >= mx*.04) kp[q] = 1; else if(c) A[q] = 0; }
+      const Kc = box(kp, 4, 0); for(let q = 0; q < N; q++) if(A[q] > 0 && Kc[q] === 0) A[q] = 0; }   // viền mờ chỉ giữ nếu nằm sát mảnh lớn
+  } else
   if(okShare > .8){                       // nền gần đơn sắc: loại nền bằng loang từ viền
     const seen = new Uint8Array(w*h), st = []; for(const q of bd) if(near(q, 52) && !seen[q]){ seen[q] = 1; st.push(q); }
     while(st.length){ const q = st.pop(), x = q % w, y = (q/w)|0; A[q] = 0;
@@ -470,7 +527,7 @@ function cutout(img){
     for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){ const d = Math.hypot((x/w - .5)/.5, (y/h - .5)/.5), a = Math.min(1, Math.max(0, (1.0 - d)/.22)); A[y*w + x] = a*a*(3 - 2*a); }
   }
   let x0 = w, y0 = h, x1 = 0, y1 = 0;
-  const BG = okShare > .8 ? [0, 1, 2].map(ch => (C1[ch] + C2[ch])/2) : null;     // gỡ màu nền dính ở mép (viền trắng): c = (c - (1-a)*nền)/a
+  const BG = UNI ? BM : (okShare > .8 && !CHROMA ? [0, 1, 2].map(ch => (C1[ch] + C2[ch])/2) : null);     // gỡ màu nền dính ở mép (viền trắng): c = (c - (1-a)*nền)/a
   for(let y = 0; y < h; y++) for(let x = 0; x < w; x++){ const a = A[y*w + x], q = (y*w + x)*4; px[q + 3] = Math.round(a*255);
     if(BG && a > .02 && a < .98) for(let ch = 0; ch < 3; ch++) px[q + ch] = Math.max(0, Math.min(255, Math.round((px[q + ch] - (1 - a)*BG[ch])/a))); if(a > .04){ if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; } }
   g.putImageData(D, 0, 0);
