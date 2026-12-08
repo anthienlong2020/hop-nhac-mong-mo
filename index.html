@@ -1193,7 +1193,7 @@ if('serviceWorker' in navigator && location.protocol === 'https:') navigator.ser
 const ro = new ResizeObserver(() => { resize(); resetView(); }); ro.observe($('botv'));
 resize(); resetView();
 let last = performance.now();
-function bgTick(){ if(!playing || !ac || SONGS[curSong].user) return; beat = startBeat + Math.max(0, ac.currentTime - startT)*BPS; const hz = beat + 4*BPS; eachNote(scheduled, hz, (t, i, v) => pluck(i, startT + (t - startBeat)/BPS, v)); scheduled = Math.max(scheduled, hz); if(document.hidden) lastVis = beat; if(songRand && beat >= LOOP) randomSong(); }
+function bgTick(){ if(!playing || !ac || SONGS[curSong].user) return; beat = startBeat + Math.max(0, ac.currentTime - startT)*BPS; const hz = songRand ? Math.min(beat + 4*BPS, LOOP) : beat + 4*BPS; eachNote(scheduled, hz, (t, i, v) => pluck(i, startT + (t - startBeat)/BPS, v)); scheduled = Math.max(scheduled, hz); if(document.hidden) lastVis = beat; if(songRand && beat >= LOOP) randomSong(); }
 try { const wk = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),250)'], {type:'text/javascript'}))); wk.onmessage = bgTick; } catch(_){ setInterval(bgTick, 300); }
 document.addEventListener('visibilitychange', () => { if(ac && playing && ac.state !== 'running') ac.resume(); });
 window.addEventListener('blur', () => { if(ac && playing && ac.state !== 'running') ac.resume(); });
@@ -1203,7 +1203,7 @@ function frame(now){
   const dt = Math.min(.05, (now-last)/1000); last = now;
   if(playing && ac){
     beat = startBeat + Math.max(0, ac.currentTime - startT) * BPS;
-    const horizon = beat + .2*BPS;
+    const horizon = songRand ? Math.min(beat + .2*BPS, LOOP) : beat + .2*BPS;   /* chế độ ngẫu nhiên: không xếp nốt vòng lại đầu bài cũ, tránh trộn với bài kế */
     eachNote(scheduled, horizon, (t, i, v) => pluck(i, startT + (t - startBeat)/BPS, v));
     scheduled = Math.max(scheduled, horizon);
     if(beat - lastVis > 1.5) lastVis = beat;
