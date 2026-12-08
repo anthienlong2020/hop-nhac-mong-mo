@@ -1222,54 +1222,43 @@ function frame(now){
     th.g.rotation.x = tt < 1.2 ? -.09*Math.exp(-tt*5)*Math.cos(tt*70) : 0;
   }
   /* vật lơ lửng: trôi lên xuống, đổi vật ngẫu nhiên theo giờ đã chọn, chuyển cảnh mờ dần */
-  if(!noObj && !vidOn && timerSec > 0 && OBJS.length > 1 && now - objT0 > timerSec*1000) randomObj();
+  if(!noObj && timerSec > 0 && OBJS.length > 1 && now - objT0 > timerSec*1000) randomObj();
   fade = Math.min(1, fade + dt/.9);
   const fy = MTOP - .15 + .08*(1 + Math.sin(now/900)) + .12*pulse;   // chỉ nhún lên, luôn chạm bộ máy
-  objSpr.forEach((s, k) => { const on = k === front; s.material.opacity = on ? fade : 1 - fade; s.material.color.setScalar(s.material.opacity); s.visible = !noObj && !vidOn && s.material.opacity > .01 && !!s.material.map; s.position.set(0, fy, 0); });
-  animVid(fy); animLogo(now); updateFx(dt, now); updateEnergy(dt, now); updateNotes(dt);
+  objSpr.forEach((s, k) => { const on = k === front; s.material.opacity = on ? fade : 1 - fade; s.material.color.setScalar(s.material.opacity); s.visible = !noObj && s.material.opacity > .01 && !!s.material.map; s.position.set(0, fy, 0); });
+  animVid(); animLogo(now); updateFx(dt, now); updateEnergy(dt, now); updateNotes(dt);
   if(selected !== 'box'){ const bl = parts.box.lines; for(let k = 0; k < bl.length; k++) bl[k].color.setHSL((now*.00004 + k*.09) % 1, .55, .84); }
   glowMesh.material.opacity = .65 + .2*Math.sin(now/1100);
   orbit.position.set(Math.cos(now*.0004)*7, 4.5 + Math.sin(now*.0003)*2, Math.sin(now*.0004)*7);
   controls.update(); animBtns(); animSparkle(now); animMoon(now);
   renderer.render(scene, camera);
 }
-/* ---------- Video của người dùng: phát từ tệp trong máy (offline), hiện như màn hình lơ lửng thay cho vật ---------- */
-var vidOn = false, vidEl = null, vidTex = null, vidSpr = null, vidBg = null, vidAR = 1, vidMuted = false, vidBlob = null, vidName = '', vidSavedId = null, vidURL = '';
+/* ---------- Video của người dùng: phát từ tệp trong máy (offline), làm PHÔNG NỀN động phía sau hộp nhạc ---------- */
+var vidOn = false, vidEl = null, vidMuted = true, vidBlob = null, vidName = '', vidSavedId = null, vidURL = '';
 const VID_MAX = 200*1024*1024, mbOf = n => (n/1048576 < 10 ? (n/1048576).toFixed(1) : Math.round(n/1048576)) + ' MB';
 const idbV = async (mode, fn) => { try { const d = await idb(); return await new Promise(r => { const st = d.transaction('vids', mode).objectStore('vids'), q = fn(st); if(q){ q.onsuccess = () => r(q.result); q.onerror = () => r(null); } else r(null); }); } catch(_){ return null; } };
-function rrTex(ring){ const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256);
-  g.fillStyle = '#fff'; g.beginPath(); g.roundRect ? g.roundRect(6, 6, 244, 244, 26) : g.rect(6, 6, 244, 244); g.fill();
-  if(ring){ g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.roundRect ? g.roundRect(16, 16, 224, 224, 18) : g.rect(16, 16, 224, 224); g.fill(); }
-  const t = new THREE.CanvasTexture(c); return t; }
-function ensureVidSpr(){
-  if(vidSpr) return;
-  vidTex = new THREE.VideoTexture(vidEl); vidTex.encoding = THREE.sRGBEncoding; vidTex.minFilter = THREE.LinearFilter; vidTex.generateMipmaps = false;
-  vidSpr = new THREE.Sprite(new THREE.SpriteMaterial({map:vidTex, alphaMap:rrTex(false), transparent:true, depthWrite:false})); vidSpr.center.set(.5, 0); vidSpr.renderOrder = 5; vidSpr.visible = false; scene.add(vidSpr);
-  const rc = document.createElement('canvas'); rc.width = rc.height = 256; const g = rc.getContext('2d'); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 8; g.beginPath(); g.roundRect ? g.roundRect(6, 6, 244, 244, 26) : g.rect(6, 6, 244, 244); g.stroke();
-  vidBg = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(rc), transparent:true, depthWrite:false})); vidBg.center.set(.5, 0); vidBg.renderOrder = 6; vidBg.visible = false; scene.add(vidBg);
+function ensureVid(){
+  if(vidEl) return;
+  vidEl = document.createElement('video'); vidEl.id = 'bgVid'; vidEl.playsInline = true; vidEl.setAttribute('playsinline', ''); vidEl.loop = true; vidEl.preload = 'auto'; vidEl.muted = true; vidEl.hidden = true;
+  vidEl.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;filter:brightness(.82) saturate(1.05);pointer-events:none;background:#000';
+  $('botv').insertBefore(vidEl, $('botv').firstChild);
 }
 function stopVideo(){
-  if(vidEl){ try { vidEl.pause(); vidEl.removeAttribute('src'); vidEl.load(); } catch(_){} }
+  if(vidEl){ try { vidEl.pause(); vidEl.removeAttribute('src'); vidEl.load(); } catch(_){} vidEl.hidden = true; }
   if(vidURL){ URL.revokeObjectURL(vidURL); vidURL = ''; }
-  vidOn = false; vidBlob = null; vidSavedId = null; if(vidSpr){ vidSpr.visible = false; vidBg.visible = false; }
+  vidOn = false; vidBlob = null; vidSavedId = null;
 }
 function playVideo(blob, name, savedId){
-  stopVideo();
-  if(!vidEl){ vidEl = document.createElement('video'); vidEl.playsInline = true; vidEl.setAttribute('playsinline', ''); vidEl.loop = true; vidEl.preload = 'auto'; }
-  if(playing) setPlay(false);   // xem video thì nhạc hộp tự tắt, tránh hai tiếng chồng nhau
+  stopVideo(); ensureVid();
   vidURL = URL.createObjectURL(blob); vidBlob = blob; vidName = name; vidSavedId = savedId || null;
-  vidEl.onloadedmetadata = () => { vidAR = (vidEl.videoWidth/vidEl.videoHeight) || 1; };
   vidEl.onerror = () => { stopVideo(); alert('Máy này chưa mở được định dạng video đó. L thử video MP4 (H.264) nhé.'); };
-  vidEl.src = vidURL; vidEl.muted = vidMuted; vidEl.volume = Math.max(0, Math.min(1, VOL));
-  ensureVidSpr(); vidOn = true;
+  vidEl.src = vidURL; vidEl.muted = vidMuted; vidEl.volume = Math.max(0, Math.min(1, VOL)); vidEl.hidden = false; vidOn = true;
   const p = vidEl.play(); if(p && p.catch) p.catch(() => { vidEl.muted = true; vidEl.play().catch(() => {}); });
 }
-function animVid(fy){
-  if(!vidSpr) return;
-  const ok = vidOn && vidEl && vidEl.readyState >= 2; vidSpr.visible = vidBg.visible = ok; if(!ok) return;
-  vidEl.volume = Math.max(0, Math.min(1, VOL)); vidTex.needsUpdate = true;
-  const mw = FISH_MAX_W*.92, mh = FISH_MAX_H*.92; let h = mh, w = h*vidAR; if(w > mw){ w = mw; h = w/vidAR; }
-  vidSpr.scale.set(w, h, 1); vidBg.scale.set(w*1.03, h*1.03, 1); vidSpr.position.set(0, fy, 0); vidBg.position.set(0, fy - h*.015, 0);
+function animVid(){
+  if(!vidOn || !vidEl) return;
+  if(!vidEl.muted && playing){ vidMuted = true; vidEl.muted = true; }   /* nhạc hộp đang phát thì video tự tắt tiếng, tránh hai tiếng chồng nhau */
+  vidEl.volume = Math.max(0, Math.min(1, VOL));
 }
 const vidPicker = document.createElement('input'); vidPicker.type = 'file'; vidPicker.accept = 'video/*,.mp4,.m4v,.mov,.webm'; vidPicker.hidden = true; document.body.appendChild(vidPicker);
 vidPicker.onchange = () => { const f = vidPicker.files[0]; vidPicker.value = ''; if(!f) return;
@@ -1285,12 +1274,12 @@ async function saveVideo(){
 }
 async function buildVidMenu(L){
   const mk = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; L.appendChild(b); return b; };
-  mk('📂 Chọn video từ máy để xem (xem tạm, không tốn dung lượng)…', () => { closeMenu(); vidPicker.click(); });
+  mk('📂 Chọn video từ máy làm phông nền (xem tạm, không tốn dung lượng)…', () => { closeMenu(); vidPicker.click(); });
   if(vidOn){
     mk(vidEl && vidEl.paused ? '▶ Tiếp tục' : '⏸ Tạm dừng', () => { if(vidEl.paused) vidEl.play(); else vidEl.pause(); closeMenu(); });
-    mk(vidMuted ? '🔇 Tiếng video: Tắt (bấm để bật)' : '🔊 Tiếng video: Bật (bấm để tắt)', () => { vidMuted = !vidMuted; if(vidEl) vidEl.muted = vidMuted; closeMenu(); });
+    mk(vidMuted ? '🔇 Tiếng video: Tắt (bấm để bật, nhạc hộp sẽ tắt)' : '🔊 Tiếng video: Bật (bấm để tắt)', () => { vidMuted = !vidMuted; if(vidEl) vidEl.muted = vidMuted; if(!vidMuted && playing) setPlay(false); closeMenu(); });
     if(!vidSavedId) mk('💾 Lưu video này vào app (' + mbOf(vidBlob.size) + ')', async () => { closeMenu(); await saveVideo(); });
-    mk('⏹ Tắt video, trở lại vật pha lê', () => { stopVideo(); closeMenu(); });
+    mk('⏹ Tắt video, trở lại phông nền cũ', () => { stopVideo(); closeMenu(); });
   }
   const list = (await idbV('readonly', st => st.getAll())) || []; if(menuOpen !== 'bVid') return;
   list.sort((a, b) => a.id < b.id ? -1 : 1).forEach(r => {
@@ -1298,7 +1287,7 @@ async function buildVidMenu(L){
     const act = document.createElement('span'); act.className = 'act'; const s = document.createElement('span'); s.textContent = '🗑'; s.title = 'Xóa khỏi máy'; s.setAttribute('role', 'button'); s.setAttribute('aria-label', 'Xóa video');
     s.onclick = async e => { e.stopPropagation(); if(!confirm('Xóa video "' + r.name + '" khỏi máy này?')) return; await idbV('readwrite', st => st.delete(r.id)); if(vidSavedId === r.id) stopVideo(); closeMenu(); };
     act.appendChild(s); b.appendChild(act); b.onclick = () => { closeMenu(); playVideo(r.blob, r.name, r.id); }; L.appendChild(b); });
-  const n = document.createElement('div'); n.style.cssText = 'padding:8px 12px;font-size:12px;line-height:1.45;opacity:.75'; n.textContent = 'Video nằm trong máy của bạn, không tải lên đâu cả; video lưu trong app chiếm dung lượng nhưng xóa được bất cứ lúc nào (🗑). Bản quyền video do người dùng tự chịu trách nhiệm. Khi xem video, nhạc hộp tự tắt.'; L.appendChild(n);
+  const n = document.createElement('div'); n.style.cssText = 'padding:8px 12px;font-size:12px;line-height:1.45;opacity:.75'; n.textContent = 'Video nằm trong máy của bạn, không tải lên đâu cả; video lưu trong app chiếm dung lượng nhưng xóa được bất cứ lúc nào (🗑). Bản quyền video do người dùng tự chịu trách nhiệm. Video chạy làm phông nền phía sau hộp nhạc, mặc định tắt tiếng để nhạc hộp vẫn phát; bật tiếng video thì nhạc hộp tự tắt.'; L.appendChild(n);
 }
 
 /* ---------- Logo tác giả: hiện ngẫu nhiên ở chỗ trống trên mặt đế (không đè vật, bộ máy, nút) ---------- */
