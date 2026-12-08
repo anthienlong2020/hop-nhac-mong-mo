@@ -1295,7 +1295,7 @@ const LOGO_SLOTS = [[-2.15, -.55], [-2.15, .85], [2.2, -.7], [2.2, -1.5], [-1.4,
 var logoM = null, logoK = -1, logoT = 0, logoObj = -2, logoLoad = null;
 function makeLogo(){
   if(logoM){ try { scene.remove(logoM); } catch(_){} }
-  const R = Math.min(.62, BW*.105);
+  const R = BR;   /* cỡ bằng nút bi chức năng */
   const m = new THREE.Mesh(new THREE.CircleGeometry(R, 48), new THREE.MeshBasicMaterial({transparent:true, opacity:0, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-4}));
   m.rotation.x = -Math.PI/2; m.rotation.z = Math.PI; m.renderOrder = 7; m.userData.logo = 1; scene.add(m); logoM = m;
   if(!logoLoad) logoLoad = new Promise(res => { new THREE.TextureLoader().load(LOGO_SRC, t => { t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; res(t); }, undefined, () => res(null)); });
