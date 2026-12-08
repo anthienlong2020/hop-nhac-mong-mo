@@ -152,10 +152,10 @@ controls.maxPolarAngle = Math.PI * .49;
 function resetView(){
   const bw = $('botv'), asp = bw.clientWidth / Math.max(1, bw.clientHeight);
   const t = Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
-  const dir = new THREE.Vector3(0, .26, -1).normalize();   // góc chuẩn: nhìn thẳng mặt trước, hơi cao   // nhìn thẳng vào mặt trước tấm lược để thấy răng lược gảy
+  const dir = new THREE.Vector3(0, .13, -1).normalize();   // góc chuẩn (L chốt 08/12): nhìn thẳng mặt trước, hơi cao, gần hơn   // nhìn thẳng vào mặt trước tấm lược để thấy răng lược gảy
   const d = Math.max((BW/2*1.06)/(t*asp) + BD/2*.9, (BH/2*1.1)/t + BD*.3);   // cả hộp pha lê nằm gọn trong khung, mọi góc xoay
   controls.target.set(0, BH*.47, 0);
-  camera.position.copy(controls.target).addScaledVector(dir, d);
+  camera.position.copy(controls.target).addScaledVector(dir, d*.95);
   controls.minDistance = d*.55; controls.maxDistance = d*2.2;
   controls.update();
 }
