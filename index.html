@@ -1281,6 +1281,7 @@ function ensureVid(){
     const t = document.createElement('div'); t.style.cssText = 'padding:8px 10px 10px'; t.textContent = v[1]; c.appendChild(t); c.onclick = () => ytShow('play', v[0]); gg.appendChild(c); });
   const gl = document.createElement('button'); gl.textContent = '↗ Xem tất cả video trên YouTube'; gl.style.cssText = 'margin:16px 0 0;background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:10px 16px;font:600 14px/1 system-ui,sans-serif;cursor:pointer'; gl.onclick = () => window.open('https://www.youtube.com/@ChuyenAINhanVan/videos', '_blank', 'noopener'); ytGal.appendChild(gl);
   const gf = document.createElement('button'); gf.textContent = '📘 Facebook của kênh'; gf.style.cssText = gl.style.cssText + ';margin-left:8px'; gf.onclick = () => ytShow('fb'); ytGal.appendChild(gf);
+  [['📸 Instagram','https://www.instagram.com/anthienlong2020/'],['🎵 TikTok','https://www.tiktok.com/@chuyenainhanvan']].forEach(x => { const b = document.createElement('button'); b.textContent = x[0]; b.style.cssText = gl.style.cssText + ';margin-left:8px'; b.onclick = () => window.open(x[1], '_blank', 'noopener'); ytGal.appendChild(b); });
   vidOv.appendChild(ytGal);
   vidOv.appendChild(vidEl); vidOv.appendChild(bar); document.body.appendChild(vidOv);
   addEventListener('keydown', e => { if(e.key === 'Escape' && vidOn) stopVideo(); });
@@ -1335,6 +1336,8 @@ async function buildVidMenu(L){
   const yh = document.createElement('div'); yh.style.cssText = 'padding:8px 12px 2px;font-size:12px;font-weight:700;opacity:.8'; yh.textContent = 'Kênh YouTube của tác giả (cần mạng)'; L.appendChild(yh);
   mk('🏠 Mở trang kênh (chọn video muốn xem)', () => { closeMenu(); playYT('gal'); });
   mk('📘 Facebook của kênh', () => { closeMenu(); playYT('fb'); });
+  mk('📸 Instagram của kênh (mở trang)', () => { closeMenu(); window.open('https://www.instagram.com/anthienlong2020/', '_blank', 'noopener'); });
+  mk('🎵 TikTok của kênh (mở trang)', () => { closeMenu(); window.open('https://www.tiktok.com/@chuyenainhanvan', '_blank', 'noopener'); });
   mk('▶ Phát liên tục từ video mới nhất', () => { closeMenu(); playYT('list'); });
   const yd = document.createElement('div'); yd.style.cssText = 'height:1px;background:rgba(255,255,255,.2);margin:6px 8px'; L.appendChild(yd);
   const list = (await idbV('readonly', st => st.getAll())) || []; if(menuOpen !== 'bVid') return;
