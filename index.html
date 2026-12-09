@@ -690,16 +690,16 @@ function edInit(){
 }
 /* ---- Bộ sưu tập: gói ảnh + nhạc của người dùng vào 1 tệp .hnmm để chuyển máy / gửi bạn bè ----
    Cấu trúc tệp: 'HNMM1' + 4 byte độ dài + JSON mục lục + các tệp nối liền nhau */
-async function exportPack(){
-  const imgs = OBJS.filter(o => o.blob), songs = SONGS.filter(s => s.user);
-  if(!imgs.length && !songs.length){ alert('Chưa có ảnh hay bài nhạc nào của bạn để lưu.'); return; }
-  if(!confirm('Lưu ' + imgs.length + ' ảnh và ' + songs.length + ' bài nhạc của bạn ra 1 tệp?\n\nLưu ý: bạn tự chịu trách nhiệm về bản quyền ảnh/nhạc khi chia sẻ tệp này cho người khác.')) return;
+async function exportPack(scope){
+  const imgs = scope === 'song' ? [] : OBJS.filter(o => o.blob), songs = scope === 'img' ? [] : SONGS.filter(s => s.user);
+  if(!imgs.length && !songs.length){ alert(scope === 'img' ? 'Chưa có ảnh nào của bạn để lưu.' : 'Chưa có bài nhạc nào của bạn để lưu.'); return; }
+  if(!confirm('Lưu ' + (imgs.length ? imgs.length + ' ảnh' : '') + (imgs.length && songs.length ? ' và ' : '') + (songs.length ? songs.length + ' bài nhạc' : '') + ' của bạn ra 1 tệp?\n\nLưu ý: bạn tự chịu trách nhiệm về bản quyền ảnh/nhạc khi chia sẻ tệp này cho người khác.')) return;
   const items = imgs.map(o => ({k:'img', name:o.name, type:o.blob.type || 'image/webp', size:o.blob.size, blob:o.blob}))
     .concat(songs.map(s => ({k:'song', name:s.name, type:s.blob.type || 'audio/mpeg', size:s.blob.size, blob:s.blob})));
   const head = new TextEncoder().encode(JSON.stringify({app:'hop-nhac-mong-mo', v:1, at:new Date().toISOString(), items:items.map(({k, name, type, size}) => ({k, name, type, size}))}));
   const len = new Uint8Array(4); new DataView(len.buffer).setUint32(0, head.length);
   const d = new Date(), stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
-  const file = new File([new TextEncoder().encode('HNMM1'), len, head, ...items.map(t => t.blob)], 'HopNhac_BoSuuTap_' + stamp + '.hnmm', {type:'application/octet-stream'});
+  const file = new File([new TextEncoder().encode('HNMM1'), len, head, ...items.map(t => t.blob)], 'HopNhac_' + (scope === 'img' ? 'Anh_' : scope === 'song' ? 'Nhac_' : 'BoSuuTap_') + stamp + '.hnmm', {type:'application/octet-stream'});
   try { if(navigator.canShare && navigator.canShare({files:[file]}) && confirm('Chia sẻ ngay (Zalo, Messenger, Drive…)?\nBấm Hủy để chỉ tải tệp về máy.')){ await navigator.share({files:[file], title:'Bộ sưu tập Hộp Nhạc Mộng Mơ'}); return; } } catch(e){ if(e && e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
@@ -1093,7 +1093,7 @@ function openMenu(id){
     L.appendChild(r); }
   if(id === 'bVid') buildVidMenu(L);
   (id === 'bVol' || id === 'bVid' ? [] : [...sel.options]).forEach(o => { const b = document.createElement('button'); b.textContent = o.textContent; if(o.value === sel.value) b.classList.add('on');
-    b.onclick = () => { if(o.value === 'multi') return openPick(id); if(o.value === 'unhide') return unhideAll(id === 'bObj'); if(o.value === 'exp'){ closeMenu(); return exportPack(); } if(o.value === 'imp'){ closeMenu(); return packPicker.click(); } sel.value = o.value; sel.dispatchEvent(new Event('change')); closeMenu(); };
+    b.onclick = () => { if(o.value === 'multi') return openPick(id); if(o.value === 'unhide') return unhideAll(id === 'bObj'); if(o.value === 'exp'){ closeMenu(); return exportPack(id === 'bObj' ? 'img' : 'song'); } if(o.value === 'imp'){ closeMenu(); return packPicker.click(); } sel.value = o.value; sel.dispatchEvent(new Event('change')); closeMenu(); };
     const oi = /^\d+$/.test(o.value) ? (id === 'bObj' ? OBJS[+o.value] : id === 'bSong' ? SONGS[+o.value] : null) : null;
     if(oi){ b.textContent = ''; const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = o.textContent; b.appendChild(nm);
       const act = document.createElement('span'); act.className = 'act', rn = id === 'bObj' ? renameUser : renameSong, dl = id === 'bObj' ? deleteUser : deleteSong;
