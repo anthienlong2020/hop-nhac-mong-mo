@@ -1258,7 +1258,7 @@ function frame(now){
   renderer.render(scene, camera);
 }
 /* ---------- Video của người dùng: chế độ XEM PHIM toàn màn hình (ẩn hộp nhạc), phát offline từ tệp trong máy ---------- */
-var ytEl = null, vidOn = false, vidEl = null, vidOv = null, vidSaveBtn = null, vidMuted = false, vidBlob = null, vidName = '', vidSavedId = null, vidURL = '', vidHideT = 0;
+var ytGal = null, ytBack = null, ytEl = null, vidOn = false, vidEl = null, vidOv = null, vidSaveBtn = null, vidMuted = false, vidBlob = null, vidName = '', vidSavedId = null, vidURL = '', vidHideT = 0;
 const VID_MAX = 200*1024*1024, mbOf = n => (n/1048576 < 10 ? (n/1048576).toFixed(1) : Math.round(n/1048576)) + ' MB';
 const idbV = async (mode, fn) => { try { const d = await idb(); return await new Promise(r => { const st = d.transaction('vids', mode).objectStore('vids'), q = fn(st); if(q){ q.onsuccess = () => r(q.result); q.onerror = () => r(null); } else r(null); }); } catch(_){ return null; } };
 function ensureVid(){
@@ -1268,16 +1268,26 @@ function ensureVid(){
   const bar = document.createElement('div'); bar.style.cssText = 'position:absolute;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;justify-content:space-between;gap:8px;pointer-events:none;transition:opacity .4s';
   const mkB = (t, fn) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'pointer-events:auto;background:rgba(0,0,0,.6);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:9px 16px;font:600 14px/1 system-ui,sans-serif;cursor:pointer'; b.onclick = fn; return b; };
   vidSaveBtn = mkB('💾 Lưu vào app', async () => { await saveVideo(); vidSaveBtn.hidden = !!vidSavedId; });
-  bar.appendChild(mkB('✕ Đóng', () => stopVideo())); bar.appendChild(vidSaveBtn);
+  bar.appendChild(mkB('✕ Đóng', () => stopVideo())); ytBack = mkB('← Danh sách', () => ytShow('gal')); ytBack.hidden = true; bar.appendChild(ytBack); bar.appendChild(vidSaveBtn);
   const wake = () => { bar.style.opacity = 1; clearTimeout(vidHideT); vidHideT = setTimeout(() => { if(!vidEl.paused) bar.style.opacity = 0; }, 3000); };
   ['pointermove', 'pointerdown', 'touchstart'].forEach(ev => vidOv.addEventListener(ev, wake, {passive:true})); vidEl.addEventListener('pause', () => { bar.style.opacity = 1; }); vidEl.addEventListener('play', wake);
   ytEl = document.createElement('iframe'); ytEl.setAttribute('allow', 'autoplay; encrypted-media; picture-in-picture; fullscreen'); ytEl.setAttribute('allowfullscreen', ''); ytEl.title = 'Kênh YouTube của tác giả'; ytEl.style.cssText = 'width:100%;height:100%;border:0;display:none;background:#000'; vidOv.appendChild(ytEl);
+  ytGal = document.createElement('div'); ytGal.style.cssText = 'position:absolute;inset:0;overflow-y:auto;display:none;background:#0b1a20;padding:max(64px,calc(env(safe-area-inset-top) + 54px)) 12px 20px;box-sizing:border-box;-webkit-overflow-scrolling:touch';
+  const gh = document.createElement('div'); gh.style.cssText = 'color:#fff;font:700 18px/1.3 system-ui,sans-serif;margin:0 0 4px'; gh.textContent = 'Chuyện nhân văn Ai kể!'; ytGal.appendChild(gh);
+  const gs = document.createElement('div'); gs.style.cssText = 'color:#9fc;font:13px/1.4 system-ui,sans-serif;margin:0 0 12px;opacity:.85'; gs.textContent = 'Chọn video muốn xem'; ytGal.appendChild(gs);
+  const gg = document.createElement('div'); gg.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px'; ytGal.appendChild(gg);
+  YT_VIDS.forEach(v => { const c = document.createElement('button'); c.style.cssText = 'background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:0;overflow:hidden;color:#fff;text-align:left;cursor:pointer;font:600 12.5px/1.35 system-ui,sans-serif';
+    const im = document.createElement('img'); im.loading = 'lazy'; im.alt = ''; im.src = 'https://i.ytimg.com/vi/' + v[0] + '/mqdefault.jpg'; im.style.cssText = 'display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#123'; c.appendChild(im);
+    const t = document.createElement('div'); t.style.cssText = 'padding:8px 10px 10px'; t.textContent = v[1]; c.appendChild(t); c.onclick = () => ytShow('play', v[0]); gg.appendChild(c); });
+  const gl = document.createElement('button'); gl.textContent = '↗ Xem tất cả video trên YouTube'; gl.style.cssText = 'margin:16px 0 0;background:transparent;border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:999px;padding:10px 16px;font:600 14px/1 system-ui,sans-serif;cursor:pointer'; gl.onclick = () => window.open('https://www.youtube.com/@ChuyenAINhanVan/videos', '_blank', 'noopener'); ytGal.appendChild(gl);
+  const gf = document.createElement('button'); gf.textContent = '📘 Facebook của kênh'; gf.style.cssText = gl.style.cssText + ';margin-left:8px'; gf.onclick = () => ytShow('fb'); ytGal.appendChild(gf);
+  vidOv.appendChild(ytGal);
   vidOv.appendChild(vidEl); vidOv.appendChild(bar); document.body.appendChild(vidOv);
   addEventListener('keydown', e => { if(e.key === 'Escape' && vidOn) stopVideo(); });
 }
 function stopVideo(){
   if(vidEl){ try { vidEl.pause(); vidEl.removeAttribute('src'); vidEl.load(); } catch(_){} }
-  if(ytEl){ ytEl.src = 'about:blank'; ytEl.style.display = 'none'; } if(vidEl) vidEl.style.display = '';
+  if(ytEl){ ytEl.src = 'about:blank'; ytEl.style.display = 'none'; } if(ytGal) ytGal.style.display = 'none'; if(ytBack) ytBack.hidden = true; if(vidEl) vidEl.style.display = '';
   if(vidOv) vidOv.style.display = 'none';
   if(vidURL){ URL.revokeObjectURL(vidURL); vidURL = ''; }
   vidOn = false; vidBlob = null; vidSavedId = null; clearTimeout(vidHideT);
@@ -1292,13 +1302,19 @@ function playVideo(blob, name, savedId){
 }
 const YT_LIST = 'UUPjIQoCRrsJakIfJ1xDvv9Q';   /* danh sách "tải lên" của kênh Chuyện nhân văn Ai kể! (UC… -> UU…) */
 const YT_VIDS = [["L1bsC8MTNYY", "Cơ thể học 09 – Những chiếc lọc nước thần kỳ: thận người và đất ngập nước"], ["k28BZNlXqbY", "Khi đất biết nở hoa – Chương 8"], ["DrpNsBofNQU", "Cơ thể học 08 – Bộ khung của hành tinh: xương người và núi Trái Đất"], ["TTcK6uHfpNY", "Cơ thể học 07 – Đội quân bảo vệ của hành tinh"], ["vEliQfEx_p4", "Cơ thể học 06 – Tấm chăn khí của hành tinh"], ["hxAH6xv7nYI", "Khi đất biết nở hoa – Chương 7"], ["wyTmUV2jxtA", "Cơ thể học 05 – Mạng lưới thần kinh của hành tinh"], ["7BOGOjIjqFk", "Cơ thể học 04 – Dòng máu của hành tinh"], ["Lw4Fh6KUx2I", "Khi đất biết nở hoa – Chương 6"], ["ML_7yhpX2gA", "Cơ thể học 03 – Lá phổi xanh của hành tinh"], ["QuefoZT3-L0", "Cơ thể học 02 – Nhà bếp của hành tinh"], ["KSOBOu_lEc8", "Khi đất biết nở hoa – Chương 5"], ["qr7VNp3xsYY", "Hành tinh xanh, cơ thể khỏe | Baby Cupid kể"], ["db_JnwYZN8M", "7 kỹ năng không thể thiếu trong bán hàng"], ["KgiHi8m5vDs", "Tập 11: Bên trong đồng hồ cơ khí – Đồng hồ mộng mơ"]];   /* 15 video mới nhất (cập nhật 09/12/2026) */
-function playYT(id){
+function ytShow(mode, id){
+  ytGal.style.display = mode === 'gal' ? 'block' : 'none'; ytBack.hidden = mode !== 'play' && mode !== 'fb';
+  if(mode === 'gal'){ ytEl.src = 'about:blank'; ytEl.style.display = 'none'; ytGal.scrollTop = 0; return; }
+  ytEl.style.display = 'block';
+  if(mode === 'fb'){ ytEl.src = 'https://www.facebook.com/plugins/page.php?href=https%3A%2F%2Fwww.facebook.com%2Fprofile.php%3Fid%3D61596809003571&tabs=timeline&width=500&height=800&small_header=true&adapt_container_width=true&hide_cover=false&show_facepile=false'; return; }
+  ytEl.src = id ? 'https://www.youtube-nocookie.com/embed/' + id + '?rel=0&playsinline=1&autoplay=1' : 'https://www.youtube-nocookie.com/embed/videoseries?list=' + YT_LIST + '&rel=0&playsinline=1&autoplay=1';
+}
+function playYT(mode){
   if(!navigator.onLine){ alert('Xem kênh YouTube cần có mạng, L bật Wi-Fi hoặc 4G nhé.'); return; }
   stopVideo(); ensureVid();
   if(playing) setPlay(false);
-  vidEl.style.display = 'none'; vidSaveBtn.hidden = true; ytEl.style.display = 'block';
-  ytEl.src = id ? 'https://www.youtube-nocookie.com/embed/' + id + '?rel=0&playsinline=1&autoplay=1' : 'https://www.youtube-nocookie.com/embed/videoseries?list=' + YT_LIST + '&rel=0&playsinline=1&autoplay=1';
-  vidOv.style.display = 'flex'; vidOn = true;
+  vidEl.style.display = 'none'; vidSaveBtn.hidden = true; vidOv.style.display = 'flex'; vidOn = true;
+  ytShow(mode === 'list' ? 'list' : mode === 'fb' ? 'fb' : 'gal');
 }
 function animVid(){ }
 const vidPicker = document.createElement('input'); vidPicker.type = 'file'; vidPicker.accept = 'video/*,.mp4,.m4v,.mov,.webm'; vidPicker.hidden = true; document.body.appendChild(vidPicker);
@@ -1317,9 +1333,9 @@ async function buildVidMenu(L){
   const mk = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; L.appendChild(b); return b; };
   mk('📂 Chọn video từ máy để xem (xem tạm, không tốn dung lượng)…', () => { closeMenu(); vidPicker.click(); });
   const yh = document.createElement('div'); yh.style.cssText = 'padding:8px 12px 2px;font-size:12px;font-weight:700;opacity:.8'; yh.textContent = 'Kênh YouTube của tác giả (cần mạng)'; L.appendChild(yh);
-  mk('▶ Phát liên tục từ video mới nhất', () => { closeMenu(); playYT(); });
-  YT_VIDS.forEach(v => mk('🎞 ' + v[1], () => { closeMenu(); playYT(v[0]); }));
-  mk('↗ Xem tất cả video trên YouTube', () => { closeMenu(); window.open('https://www.youtube.com/@ChuyenAINhanVan/videos', '_blank', 'noopener'); });
+  mk('🏠 Mở trang kênh (chọn video muốn xem)', () => { closeMenu(); playYT('gal'); });
+  mk('📘 Facebook của kênh', () => { closeMenu(); playYT('fb'); });
+  mk('▶ Phát liên tục từ video mới nhất', () => { closeMenu(); playYT('list'); });
   const yd = document.createElement('div'); yd.style.cssText = 'height:1px;background:rgba(255,255,255,.2);margin:6px 8px'; L.appendChild(yd);
   const list = (await idbV('readonly', st => st.getAll())) || []; if(menuOpen !== 'bVid') return;
   list.sort((a, b) => a.id < b.id ? -1 : 1).forEach(r => {
