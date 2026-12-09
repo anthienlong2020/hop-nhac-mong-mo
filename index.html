@@ -1291,12 +1291,13 @@ function playVideo(blob, name, savedId){
   const p = vidEl.play(); if(p && p.catch) p.catch(() => { vidEl.muted = true; vidEl.play().catch(() => {}); });
 }
 const YT_LIST = 'UUPjIQoCRrsJakIfJ1xDvv9Q';   /* danh sách "tải lên" của kênh Chuyện nhân văn Ai kể! (UC… -> UU…) */
-function playYT(){
+const YT_VIDS = [["L1bsC8MTNYY", "Cơ thể học 09 – Những chiếc lọc nước thần kỳ: thận người và đất ngập nước"], ["k28BZNlXqbY", "Khi đất biết nở hoa – Chương 8"], ["DrpNsBofNQU", "Cơ thể học 08 – Bộ khung của hành tinh: xương người và núi Trái Đất"], ["TTcK6uHfpNY", "Cơ thể học 07 – Đội quân bảo vệ của hành tinh"], ["vEliQfEx_p4", "Cơ thể học 06 – Tấm chăn khí của hành tinh"], ["hxAH6xv7nYI", "Khi đất biết nở hoa – Chương 7"], ["wyTmUV2jxtA", "Cơ thể học 05 – Mạng lưới thần kinh của hành tinh"], ["7BOGOjIjqFk", "Cơ thể học 04 – Dòng máu của hành tinh"], ["Lw4Fh6KUx2I", "Khi đất biết nở hoa – Chương 6"], ["ML_7yhpX2gA", "Cơ thể học 03 – Lá phổi xanh của hành tinh"], ["QuefoZT3-L0", "Cơ thể học 02 – Nhà bếp của hành tinh"], ["KSOBOu_lEc8", "Khi đất biết nở hoa – Chương 5"], ["qr7VNp3xsYY", "Hành tinh xanh, cơ thể khỏe | Baby Cupid kể"], ["db_JnwYZN8M", "7 kỹ năng không thể thiếu trong bán hàng"], ["KgiHi8m5vDs", "Tập 11: Bên trong đồng hồ cơ khí – Đồng hồ mộng mơ"]];   /* 15 video mới nhất (cập nhật 09/12/2026) */
+function playYT(id){
   if(!navigator.onLine){ alert('Xem kênh YouTube cần có mạng, L bật Wi-Fi hoặc 4G nhé.'); return; }
   stopVideo(); ensureVid();
   if(playing) setPlay(false);
   vidEl.style.display = 'none'; vidSaveBtn.hidden = true; ytEl.style.display = 'block';
-  ytEl.src = 'https://www.youtube-nocookie.com/embed/videoseries?list=' + YT_LIST + '&rel=0&playsinline=1&autoplay=1';
+  ytEl.src = id ? 'https://www.youtube-nocookie.com/embed/' + id + '?rel=0&playsinline=1&autoplay=1' : 'https://www.youtube-nocookie.com/embed/videoseries?list=' + YT_LIST + '&rel=0&playsinline=1&autoplay=1';
   vidOv.style.display = 'flex'; vidOn = true;
 }
 function animVid(){ }
@@ -1315,7 +1316,11 @@ async function saveVideo(){
 async function buildVidMenu(L){
   const mk = (txt, fn) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; L.appendChild(b); return b; };
   mk('📂 Chọn video từ máy để xem (xem tạm, không tốn dung lượng)…', () => { closeMenu(); vidPicker.click(); });
-  mk('▶ Xem kênh YouTube của tác giả (cần mạng)', () => { closeMenu(); playYT(); });
+  const yh = document.createElement('div'); yh.style.cssText = 'padding:8px 12px 2px;font-size:12px;font-weight:700;opacity:.8'; yh.textContent = 'Kênh YouTube của tác giả (cần mạng)'; L.appendChild(yh);
+  mk('▶ Phát liên tục từ video mới nhất', () => { closeMenu(); playYT(); });
+  YT_VIDS.forEach(v => mk('🎞 ' + v[1], () => { closeMenu(); playYT(v[0]); }));
+  mk('↗ Xem tất cả video trên YouTube', () => { closeMenu(); window.open('https://www.youtube.com/@ChuyenAINhanVan/videos', '_blank', 'noopener'); });
+  const yd = document.createElement('div'); yd.style.cssText = 'height:1px;background:rgba(255,255,255,.2);margin:6px 8px'; L.appendChild(yd);
   const list = (await idbV('readonly', st => st.getAll())) || []; if(menuOpen !== 'bVid') return;
   list.sort((a, b) => a.id < b.id ? -1 : 1).forEach(r => {
     const b = document.createElement('button'); const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = '🎬 ' + r.name + ' · ' + mbOf(r.size || r.blob.size); b.appendChild(nm);
