@@ -947,10 +947,9 @@ function festTheme(d){
   if(m === 1 && dd === 1 || m === 12 && dd === 31) return {name:'Năm mới', pal:PAL.mix, patterns:['sphere', 'flower', 'heart', 'star', 'galaxy', 'willow']};
   return {name:'Muôn sắc', pal:PAL.mix, patterns:['sphere', 'flower', 'ring', 'star', 'heart', 'willow', 'galaxy']};
 }
-const FEST = festTheme(); FXN[6] = 'Lễ hội theo ngày (' + FEST.name + ')';
 const MIXTHEME = {name:'Muôn sắc', pal:PAL.mix, patterns:['sphere', 'flower', 'ring', 'star', 'heart', 'willow', 'galaxy']};
 function setFx(i){
-  fxMode = i; fxSnow.visible = i === 1 || (i === 6 && !!FEST.snow); fxRain.visible = i === 2; fxSmoke.visible = i === 3; fxFire.visible = i === 4; fxFW.visible = i === 5 || i === 6;
+  fxMode = i; fxSnow.visible = i === 1; fxRain.visible = i === 2; fxSmoke.visible = i === 3; fxFire.visible = i === 4; fxFW.visible = i === 5; lhSet(i);
   document.querySelectorAll('#bx button').forEach(x => x.classList.toggle('on', +x.dataset.i === i));
 }
 const _c = new THREE.Color();
@@ -983,11 +982,274 @@ function updateFx(dt, now){
       const k = o.t, sway = Math.sin(now*.006 + o.ph)*.3*k; o.sp.position.set(o.x*fw*(1 - k*.5) + sway, FLT + .2 + k*2.7*o.s, fz + Math.sin(o.ph*3)*.3);
       const sc = (.16 + .3*o.s*(1 - k))*(.7 + .5*Math.sin(now*.03 + o.ph*9)); o.sp.scale.set(sc*2, sc*2, 1); o.sp.material.opacity = Math.max(0, (1 - k)*(.6 + .4*Math.sin(now*.025 + o.ph*5))); o.sp.material.color.setHSL(.07 + .05*(1 - k), 1, .6); }
     light.intensity = 1.3 + .6*Math.sin(now*.017) + .3*Math.sin(now*.041);
-  } else if(fxMode === 5 || fxMode === 6){ const U = fxFW.userData, th = fxMode === 6 ? FEST : MIXTHEME;
+  } else if(fxMode === 5){ const U = fxFW.userData, th = MIXTHEME;
     U.cd -= dt; if(U.cd <= 0){ U.cd = rnd(.55, 1.3); const ty = FLT + BHF*rnd(.5, .85), c = col3(th.pal[Math.floor(Math.random()*th.pal.length)]);
       fwSpawn(fwS, rnd(-.9, .9), FLT + .1, rnd(-.2, 1.4), rnd(-.3, .3), rnd(8, 10), 0, 3, {r:1, g:.85, b:.5}, true, ty, 0, 1); }
     fwStep(fwS, dt, th); fwStep(fwB, dt, th);
   }
+  lhUpdate(dt, now);
+}
+/* ===== Mùa & lễ hội (chuyển từ app Đồng Hồ Mộng Mơ): 29 theme, mỗi theme gồm các lớp hạt bay trong hộp ===== */
+/* Âm lịch Việt Nam (thuật toán Hồ Ngọc Đức, múi giờ +7) */
+const LHL = (() => {
+  const INT = Math.floor, PI = Math.PI, dr = PI/180;
+  const jdFromDate = (d, m, y) => { const a = INT((14 - m)/12), yy = y + 4800 - a, mm = m + 12*a - 3; return d + INT((153*mm + 2)/5) + 365*yy + INT(yy/4) - INT(yy/100) + INT(yy/400) - 32045; };
+  const jdToDate = jd => { const a = jd + 32044, b = INT((4*a + 3)/146097), c = a - INT(b*146097/4), d = INT((4*c + 3)/1461), e = c - INT(1461*d/4), m = INT((5*e + 2)/153);
+    return new Date(b*100 + d - 4800 + INT(m/10), m + 3 - 12*INT(m/10) - 1, e - INT((153*m + 2)/5) + 1); };
+  const newMoon = k => { const T = k/1236.85, T2 = T*T, T3 = T2*T;
+    let Jd1 = 2415020.75933 + 29.53058868*k + .0001178*T2 - .000000155*T3; Jd1 += .00033*Math.sin((166.56 + 132.87*T - .009173*T2)*dr);
+    const M = 359.2242 + 29.10535608*k - .0000333*T2 - .00000347*T3, Mpr = 306.0253 + 385.81691806*k + .0107306*T2 + .00001236*T3, F = 21.2964 + 390.67050646*k - .0016528*T2 - .00000239*T3;
+    let C1 = (.1734 - .000393*T)*Math.sin(M*dr) + .0021*Math.sin(2*dr*M); C1 = C1 - .4068*Math.sin(Mpr*dr) + .0161*Math.sin(dr*2*Mpr); C1 -= .0004*Math.sin(dr*3*Mpr);
+    C1 = C1 + .0104*Math.sin(dr*2*F) - .0051*Math.sin(dr*(M + Mpr)); C1 = C1 - .0074*Math.sin(dr*(M - Mpr)) + .0004*Math.sin(dr*(2*F + M));
+    C1 = C1 - .0004*Math.sin(dr*(2*F - M)) - .0006*Math.sin(dr*(2*F + Mpr)); C1 = C1 + .0010*Math.sin(dr*(2*F - Mpr)) + .0005*Math.sin(dr*(2*Mpr + M));
+    const dt = T < -11 ? .001 + .000839*T + .0002261*T2 - .00000845*T3 - .000000081*T*T3 : -.000278 + .000265*T + .000262*T2;
+    return INT(Jd1 + C1 - dt + .5 + 7/24); };
+  const sunLong = jdn => { const T = (jdn - .5 - 7/24 - 2451545)/36525, T2 = T*T, M = 357.5291 + 35999.0503*T - .0001559*T2 - .00000048*T*T2, L0 = 280.46645 + 36000.76983*T + .0003032*T2;
+    let DL = (1.9146 - .004817*T - .000014*T2)*Math.sin(dr*M); DL += (.019993 - .000101*T)*Math.sin(dr*2*M) + .00029*Math.sin(dr*3*M);
+    let L = (L0 + DL)*dr; L -= PI*2*INT(L/(PI*2)); return INT(L/PI*6); };
+  const month11 = yy => { const off = jdFromDate(31, 12, yy) - 2415021, k = INT(off/29.530588853); let nm = newMoon(k); if(sunLong(nm) >= 9) nm = newMoon(k - 1); return nm; };
+  const leapOff = a11 => { const k = INT((a11 - 2415021.076998695)/29.530588853 + .5); let last, i = 1, arc = sunLong(newMoon(k + i)); do { last = arc; i++; arc = sunLong(newMoon(k + i)); } while(arc !== last && i < 14); return i - 1; };
+  function toSolar(day, month, year){
+    let a11, b11; if(month < 11){ a11 = month11(year - 1); b11 = month11(year); } else { a11 = month11(year); b11 = month11(year + 1); }
+    const k = INT(.5 + (a11 - 2415021.076998695)/29.530588853); let off = month - 11; if(off < 0) off += 12;
+    if(b11 - a11 > 365){ const lo = leapOff(a11); if(off >= lo) off += 1; }
+    return jdToDate(newMoon(k + off) + day - 1);
+  }
+  function toLunar(d){
+    const dn = jdFromDate(d.getDate(), d.getMonth() + 1, d.getFullYear()), k = INT((dn - 2415021.076998695)/29.530588853);
+    let ms = newMoon(k + 1); if(ms > dn) ms = newMoon(k);
+    let a11 = month11(d.getFullYear()), b11 = a11, ly;
+    if(a11 >= ms){ ly = d.getFullYear(); a11 = month11(d.getFullYear() - 1); } else { ly = d.getFullYear() + 1; b11 = month11(d.getFullYear() + 1); }
+    const day = dn - ms + 1, diff = INT((ms - a11)/29); let month = diff + 11;
+    if(b11 - a11 > 365){ const lm = leapOff(a11); if(diff >= lm) month = diff + 10; }
+    if(month > 12) month -= 12; if(month >= 11 && diff < 4) ly -= 1;
+    return {day, month, year:ly};
+  }
+  return {toSolar, toLunar};
+})();
+const LH_ZODIAC = ['🐀', '🐂', '🐅', '🐈', '🐉', '🐍', '🐎', '🐐', '🐒', '🐓', '🐕', '🐖'], LH_ZNAME = ['Tý', 'Sửu', 'Dần', 'Mão', 'Thìn', 'Tỵ', 'Ngọ', 'Mùi', 'Thân', 'Dậu', 'Tuất', 'Hợi'];
+const lhZod = d => (((LHL.toLunar(d).year - 4) % 12) + 12) % 12;
+const LP = {pink:['#FFB7C5', '#FF8FB1', '#FFD1DC'], mai:['#FFD54F', '#FFE082', '#FFC107'], autumn:['#FF9F43', '#E85D04', '#B5651D', '#F4C430'],
+  party:['#FF5252', '#FFEB3B', '#69F0AE', '#40C4FF', '#E040FB', '#FFAB40'], fw:[0xFF5252, 0xFFD740, 0x69F0AE, 0x40C4FF, 0xE040FB]};
+/* Lớp: m = kiểu chuyển động, s = hình, n = số lượng, c = màu, g = emoji, a/b = cỡ nhỏ/lớn (theo bề ngang), v = tốc độ (lượt/giây), w = độ lắc */
+const lhL = (m, s, n, o) => Object.assign({m, s, n, c:['#ffffff'], g:[], a:.012, b:.03, v:.08, w:.03}, o || {});
+function lhThemes(now){
+  const z = lhZod(now || new Date());
+  return [
+  {id:'xuan', name:'Mùa xuân', e:'🌸', sky:['B9DDF7', 'F9DCEB', 'FFF4DE'], L:[lhL('bloom', 'emoji', 22, {g:['🌸', '🌼', '🌷', '🌺', '🌻', '🌱', '💮', '🌿', '🏵️'], v:.12, a:.035, b:.06}), lhL('pair', 'emoji', 3, {g:['🐦', '🕊️'], v:.05, a:.045, b:.055}), lhL('wander', 'emoji', 4, {g:['🦋', '🐝'], a:.03, b:.04}), lhL('fall', 'leaf', 6, {c:['#9CCC65', '#66BB6A'], v:.05}), lhL('twinkle', 'sparkle', 8, {c:['#FFF59D']})]},
+  {id:'ha', name:'Mùa hạ', e:'☀️', sky:['1F7FD6', '79C3FA', 'FFE3A3'], L:[lhL('bounce', 'sun', 6, {c:['#FFD54F', '#FFB300'], a:.04, b:.06, v:.6}), lhL('wander', 'firefly', 12, {c:['#DCE775', '#FFF176']}), lhL('twinkle', 'sparkle', 10, {c:['#FFFFFF', '#FFE082']}), lhL('rise', 'dot', 10, {c:['#B3E5FC'], v:.05, a:.008, b:.02})]},
+  {id:'thu', name:'Mùa thu', e:'🍂', sky:['C9DDE8', 'F4E6CC', 'F2CE96'], L:[lhL('fall', 'leaf', 22, {c:LP.autumn, v:.055, a:.018, b:.04, w:.06})]},
+  {id:'dong', name:'Mùa đông', e:'❄️', sky:['17304A', '4A78A0', 'CBE3F2'], L:[lhL('fall', 'dot', 60, {v:.07, a:.004, b:.012, w:.02}), lhL('fall', 'snowflake', 12, {c:['#E1F5FE'], v:.05, a:.02, b:.04})]},
+  {id:'giangSinh', name:'Giáng sinh', e:'🎄', night:1, sky:['050F26', '0E2A56', '1B4A75'], L:[lhL('garland', 'dot', 14, {c:['#FF5252', '#69F0AE', '#FFD740', '#40C4FF']}), lhL('fall', 'dot', 45, {v:.07, a:.004, b:.011}), lhL('fall', 'emoji', 4, {g:['🎁', '⭐', '🔔', '🍬'], v:.04, a:.04, b:.055}), lhL('twinkle', 'sparkle', 8, {c:['#FFD740']}), lhL('sleigh', 'emoji', 1, {g:['🦌'], a:.28, b:.28, v:.04})]},
+  {id:'tet', name:'Tết Nguyên Đán, năm ' + LH_ZNAME[z], e:'🧧', night:1, sky:['3A0808', '7A1414', 'C0392B'], L:[lhL('garland', 'lantern', 7, {c:['#E53935', '#FF7043']}), lhL('fall', 'petal', 16, {c:LP.mai, v:.06}), lhL('fall', 'petal', 10, {c:LP.pink, v:.06}), lhL('burst', 'dot', 3, {c:LP.fw, v:.38}), lhL('twinkle', 'sparkle', 8, {c:['#FFFFFF', '#FFD740']}), lhL('fall', 'envelope', 5, {c:['#D32F2F', '#E53935'], v:.05, a:.04, b:.06}), lhL('firecracker', 'dot', 2, {c:['#E53935', '#FFD740'], v:1}), lhL('fly', 'emoji', 2, {g:[LH_ZODIAC[z]], a:.08, b:.1, v:.045})]},
+  {id:'valentine', name:'Valentine 14/2', e:'💝', sky:['34092A', '7E1C4A', 'F07AA4'], L:[lhL('fall', 'heart', 9, {c:['#FF4081', '#FF8FB1', '#E53935'], v:.045, a:.05, b:.1}), lhL('rise', 'heart', 3, {c:['#FFFFFF'], v:.035, a:.06, b:.12, op:.6})]},
+  {id:'carnival', name:'Lễ hội Carnival (Brazil)', e:'🦜', sky:['02254A', '0A6A4C', 'F0C010'], L:[lhL('fall', 'confetti', 45, {c:LP.party}), lhL('fall', 'feather', 8, {c:['#00C853', '#FFD600', '#2962FF', '#D50000'], v:.04, a:.03, b:.05}), lhL('fly', 'emoji', 3, {g:['🦜'], v:.06, a:.05, b:.07})]},
+  {id:'phuNu', name:'Ngày Phụ nữ (8/3, 20/10)', e:'💐', sky:['F5D2DE', 'F0B0D0', 'FFEEF4'], L:[lhL('fall', 'petal', 22, {c:['#E91E63', '#F06292', '#D81B60'], v:.05}), lhL('rise', 'emoji', 3, {g:['🌹', '💐', '🌷'], v:.035, a:.045, b:.06})]},
+  {id:'phucSinh', name:'Lễ Phục Sinh', e:'🐣', sky:['C6E3A8', 'F0F7CE', 'FFE2EA'], L:[lhL('fall', 'petal', 14, {c:['#B2EBF2', '#FFF59D', '#E1BEE7'], v:.05}), lhL('rise', 'emoji', 4, {g:['🥚', '🐣', '🐰', '🌷'], v:.035, a:.045, b:.06})]},
+  {id:'thieuNhi', name:'Quốc tế Thiếu nhi 1/6', e:'🎈', sky:['6FCBFF', 'BDEEFF', 'FFF9DC'], L:[lhL('rise', 'balloon', 10, {c:LP.party, v:.045, a:.035, b:.055}), lhL('fall', 'confetti', 25, {c:LP.party, v:.07})]},
+  {id:'trungThu', name:'Tết Trung Thu', e:'🏮', night:1, sky:['090D2A', '182656', '363C78'], L:[lhL('moon', 'moon', 1, {c:['#FFF8E1'], b:.11, hangNga:1}), lhL('twinkle', 'sparkle', 14), lhL('rise', 'festivalLantern', 5, {c:['#E53935', '#FF9800', '#FFEB3B'], g:LH_ZODIAC, v:.022, a:.11, b:.15, w:.02})]},
+  {id:'halloween', name:'Halloween', e:'🎃', night:1, sky:['100015', '360A46', 'E0651A'], L:[lhL('moon', 'moon', 1, {c:['#FFE0B2'], b:.09}), lhL('fly', 'bat', 7, {c:['#1A1A1A', '#4A148C'], v:.07, a:.03, b:.05}), lhL('fall', 'emoji', 4, {g:['🎃', '👻', '🍬', '🕸️'], v:.035, a:.045, b:.06}), lhL('twinkle', 'sparkle', 10, {c:['#FF9800']})]},
+  {id:'nhaGiao', name:'Nhà giáo Việt Nam 20/11', e:'📚', sky:['D8EEFF', 'B8DCFF', 'FFF6DC'], L:[lhL('fall', 'petal', 16, {c:LP.pink, v:.05}), lhL('rise', 'emoji', 3, {g:['💐', '📚', '✏️'], v:.035, a:.045, b:.06})]},
+  {id:'hanami', name:'Ngắm hoa anh đào (Nhật Bản)', e:'🌸', sky:['BFD9F2', 'FFD6E2', 'FFF3F7'], L:[lhL('fall', 'petal', 45, {c:LP.pink, v:.06, w:.05})]},
+  {id:'holi', name:'Lễ hội sắc màu Holi (Ấn Độ)', e:'🎨', sky:['FFDDF5', 'DDEEFF', 'FFF1D0'], L:[lhL('collide', 'dot', 10, {c:LP.party, v:.22, a:.035, b:.05})]},
+  {id:'diwali', name:'Lễ hội ánh sáng Diwali (Ấn Độ)', e:'🪔', night:1, sky:['040318', '120A36', '3A1860'], L:[lhL('aurora', 'dot', 8, {c:['#00E676', '#1DE9B6', '#7C4DFF', '#FF4081'], v:.05}), lhL('twinkle', 'sparkle', 14), lhL('wander', 'firefly', 10, {c:['#FFCA28']})]},
+  {id:'songkran', name:'Té nước Songkran (Thái Lan)', e:'💦', sky:['0A3D66', '125E8C', '1F7FAE'], L:[lhL('collide', 'waterBall', 12, {c:['#81D4FA', '#B3E5FC', '#4FC3F7'], v:.2, a:.06, b:.09})]},
+  {id:'hoiAn', name:'Đêm phố cổ Hội An', e:'🏮', night:1, sky:['0C091D', '2A1838', '5A2C18'], L:[lhL('moon', 'moon', 1, {c:['#FFF8E1'], b:.08}), lhL('garland', 'lantern', 8, {c:['#E53935', '#FFB300', '#8E24AA', '#43A047']}), lhL('rise', 'lantern', 6, {c:['#E53935', '#FFB300', '#8E24AA'], v:.025}), lhL('wander', 'firefly', 10, {c:['#FFE082']})]},
+  {id:'sinhNhat', name:'Sinh nhật', e:'🎂', sky:['27144C', '572884', 'FF9AC8'], L:[lhL('rise', 'balloon', 9, {c:LP.party, v:.045, a:.035, b:.055}), lhL('fall', 'confetti', 35, {c:LP.party}), lhL('burst', 'dot', 1, {c:LP.fw, v:.35}), lhL('cake', 'emoji', 1, {g:['🎂'], a:.26, b:.26})]},
+  {id:'phatGiao', name:'Phật Đản & Vu Lan', e:'🪷', night:1, sky:['120C28', '2E2050', '5A4070'], L:[lhL('moon', 'moon', 1, {c:['#FFF8E1'], b:.08}), lhL('drift', 'lotusLantern', 7, {c:['#F8BBD0', '#FFF59D', '#FFCDD2'], v:.02, a:.09, b:.12}), lhL('bloom', 'emoji', 8, {g:['🪷', '🌹', '🪷'], v:.07, a:.04, b:.06}), lhL('fall', 'petal', 5, {c:['#F8BBD0', '#FFFFFF', '#E53935'], v:.035}), lhL('twinkle', 'sparkle', 10, {c:['#FFF59D']})]},
+  {id:'doanNgo', name:'Tết Đoan Ngọ (5/5 âm)', e:'🍑', sky:['FFD69C', 'FFB068', 'FF8858'], L:[lhL('fall', 'emoji', 6, {g:['🍑', '🥭', '🍒', '🍉', '🍋', '🍇', '🌿'], v:.05, a:.04, b:.06}), lhL('twinkle', 'sparkle', 8, {c:['#FFE082']})]},
+  {id:'thaDen', name:'Lễ hội thả đèn trời Yi Peng (Thái Lan)', e:'🏮', night:1, sky:['030518', '12183C', '36284C'], L:[lhL('moon', 'moon', 1, {c:['#FFF8E1'], b:.08}), lhL('rise', 'skyLantern', 2, {c:['#FFB74D', '#FFCC80', '#FF8A65'], v:.016, a:.13, b:.18, w:.015}), lhL('rise', 'skyLantern', 6, {c:['#FFB74D', '#FFCC80'], v:.012, a:.02, b:.04, w:.01}), lhL('twinkle', 'sparkle', 10, {c:['#FFE0B2']})]},
+  {id:'quocKhanh', name:'Quốc khánh 2/9', e:'🇻🇳', sky:['1E88E5', '64B5F6', 'E3F2FD'], L:[lhL('fly', 'vnFlag', 5, {c:['#DA251D'], v:.05, a:.05, b:.075}), lhL('rise', 'balloon', 4, {c:['#E53935', '#FFD600'], v:.045, a:.035, b:.05}), lhL('twinkle', 'sparkle', 8, {c:['#FFEB3B']})]},
+  {id:'traiDat', name:'Ngày Trái Đất 22/4', e:'🌍', sky:['A4E4CC', 'D8EBBE', 'FFD0B2'], L:[lhL('bloom', 'emoji', 14, {g:['🌱', '🌳', '🌻', '🌿', '🌍', '🌼'], v:.1, a:.035, b:.06}), lhL('wander', 'emoji', 3, {g:['🦋', '🐝', '🐞'], a:.03, b:.04}), lhL('fall', 'leaf', 6, {c:['#9CCC65', '#43A047'], v:.05})]},
+  {id:'ngayCuaMe', name:'Ngày của Mẹ', e:'💐', sky:['FFE0EA', 'FFC4DA', 'FFEEF4'], L:[lhL('fall', 'emoji', 5, {g:['💐', '🌷', '🌸', '💗', '🌹'], v:.045, a:.035, b:.055}), lhL('rise', 'heart', 6, {c:['#FF80AB', '#F8BBD0'], v:.04})]},
+  {id:'tomatina', name:'Lễ hội ném cà chua La Tomatina (Tây Ban Nha)', e:'🍅', sky:['FFD3A0', 'FF9880', 'FF6868'], L:[lhL('collide', 'tomato', 10, {c:['#E53935', '#D32F2F', '#F44336', '#C62828'], v:.25, a:.045, b:.06}), lhL('fall', 'tomato', 3, {c:['#E53935', '#D32F2F'], v:.06, a:.035, b:.05})]},
+  {id:'taOn', name:'Lễ Tạ Ơn (Thanksgiving)', e:'🦃', sky:['46230F', '9C502A', 'F0A25E'], L:[lhL('fall', 'leaf', 14, {c:LP.autumn, v:.05, w:.06, a:.018, b:.04}), lhL('fall', 'emoji', 3, {g:['🦃', '🌽', '🥧', '🍁', '🎃'], v:.04, a:.04, b:.055})]},
+  {id:'diaDeMuertos', name:'Lễ hội hoa cúc vạn thọ Día de Muertos (Mexico)', e:'🌼', night:1, sky:['18092C', '461858', 'FF8A40'], L:[lhL('garland', 'confetti', 12, {c:['#E91E63', '#FF9800', '#7E57C2', '#26C6DA', '#8BC34A']}), lhL('bloom', 'emoji', 16, {g:['🌼', '🏵️', '🌼', '🌻'], v:.1, a:.04, b:.065}), lhL('fall', 'emoji', 4, {g:['🌼', '🏵️'], v:.05, a:.03, b:.045}), lhL('fall', 'petal', 16, {c:['#FF9800', '#FFB300', '#FF6F00'], v:.05}), lhL('wander', 'firefly', 8, {c:['#FFCC80']})]}
+  ];
+}
+/* Lịch tự động: lễ hội ưu tiên, không có lễ thì theo 4 mùa (giống Đồng Hồ Mộng Mơ) */
+function lhAutoId(d){
+  d = d || new Date(); const y = d.getFullYear(), mo = d.getMonth() + 1, dd = d.getDate(), D = new Date(y, mo - 1, dd), day = 864e5;
+  const within = (a, b) => D >= a && D <= b, add = (x, n) => new Date(x.getTime() + n*day);
+  const tet = LHL.toSolar(1, 1, y); if(within(add(tet, -7), add(tet, 7))) return 'tet';
+  const tt = LHL.toSolar(15, 8, y); if(within(add(tt, -5), tt)) return 'trungThu';
+  if(mo === 12 && dd === 31 || mo === 1 && dd <= 1) return 'tet';
+  const nearL = (ld, lm, before, after) => [y - 1, y].some(ly => { const x = LHL.toSolar(ld, lm, ly); return within(add(x, -before), add(x, after || 0)); });
+  if(nearL(15, 4, 2)) return 'phatGiao';
+  if(nearL(5, 5, 1)) return 'doanNgo';
+  if(nearL(15, 7, 5)) return 'phatGiao';
+  if(nearL(15, 10, 2, 1)) return 'thaDen';
+  if(mo === 9 && dd <= 2) return 'quocKhanh';
+  if(mo === 4 && dd >= 21 && dd <= 22) return 'traiDat';
+  const nth = (m, wd, n) => { if(n > 0){ const f = new Date(y, m - 1, 1); return new Date(y, m - 1, 1 + (wd - f.getDay() + 7) % 7 + 7*(n - 1)); } const l = new Date(y, m, 0); return new Date(y, m - 1, l.getDate() - (l.getDay() - wd + 7) % 7); };
+  const me = nth(5, 0, 2); if(within(add(me, -1), me)) return 'ngayCuaMe';
+  const tom = nth(8, 3, -1); if(within(tom, tom)) return 'tomatina';
+  const taOn = nth(11, 4, 4); if(within(add(taOn, -1), taOn)) return 'taOn';
+  if(mo === 11 && dd <= 2) return 'diaDeMuertos';
+  if(mo === 12 && dd >= 15 && dd <= 26) return 'giangSinh';
+  if(mo === 10 && dd >= 25) return 'halloween';
+  if(mo === 2 && dd >= 10 && dd <= 14) return 'valentine';
+  const a = y % 19, b = Math.floor(y/100), c = y % 100, d4 = Math.floor(b/4), e = b % 4, f = Math.floor((b + 8)/25), g = Math.floor((b - f + 1)/3), h = (19*a + b - d4 - g + 15) % 30, i = Math.floor(c/4), k = c % 4, l = (32 + 2*e + 2*i - h - k) % 7, m = Math.floor((a + 11*h + 22*l)/451);
+  const easter = new Date(y, Math.floor((h + l - 7*m + 114)/31) - 1, (h + l - 7*m + 114) % 31 + 1), carn = add(easter, -47);
+  if(within(add(carn, -3), carn)) return 'carnival';
+  if(within(add(easter, -2), add(easter, 1))) return 'phucSinh';
+  if(mo === 3 && dd >= 6 && dd <= 8 || mo === 10 && dd >= 18 && dd <= 20) return 'phuNu';
+  if(mo === 5 && dd >= 30 || mo === 6 && dd === 1) return 'thieuNhi';
+  if(mo === 11 && dd >= 18 && dd <= 20) return 'nhaGiao';
+  return mo <= 3 ? 'xuan' : mo <= 6 ? 'ha' : mo <= 9 ? 'thu' : 'dong';
+}
+/* ---- Vẽ hình hạt lên canvas (bộ đệm theo hình + màu + emoji) ---- */
+const LH_EMOJI_FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Twemoji Mozilla",sans-serif';
+const lhCache = {};
+function lhTex(s, col, gl){
+  const key = s + '|' + col + '|' + (gl || ''); if(lhCache[key]) return lhCache[key];
+  const W = s === 'sleigh' ? 512 : 128, H = s === 'firecracker' ? 512 : s === 'aurora' ? 256 : 128, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'), cx = W/2, cy = H/2; g.lineCap = g.lineJoin = 'round';
+  const glow = (r, cc, a0) => { const gr = g.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, cc); gr.addColorStop(.35, cc); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.globalAlpha = a0 || 1; g.fillStyle = gr; g.fillRect(0, 0, W, H); g.globalAlpha = 1; };
+  const emo = (t, x, y, px) => { g.font = px + 'px ' + LH_EMOJI_FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y); };
+  const star = (x, y, R, r, n) => { g.beginPath(); for(let i = 0; i < n*2; i++){ const rr = i % 2 ? r : R, t = -Math.PI/2 + i*Math.PI/n; g.lineTo(x + rr*Math.cos(t), y + rr*Math.sin(t)); } g.closePath(); };
+  switch(s){
+    case 'dot': { const gr = g.createRadialGradient(cx, cy, 0, cx, cy, 60); gr.addColorStop(0, '#fff'); gr.addColorStop(.25, col); gr.addColorStop(.6, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); break; }
+    case 'firefly': glow(60, col); g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, 8, 0, 7); g.fill(); break;
+    case 'sparkle': glow(34, col, .5); g.fillStyle = '#fff'; g.shadowColor = col; g.shadowBlur = 14; g.beginPath(); for(let i = 0; i < 8; i++){ const r = i % 2 ? 7 : 58, t = i*Math.PI/4; g.lineTo(cx + r*Math.cos(t), cy + r*Math.sin(t)); } g.closePath(); g.fill(); break;
+    case 'petal': g.fillStyle = col; g.beginPath(); g.moveTo(cx, 10); g.bezierCurveTo(cx + 50, 30, cx + 40, 100, cx, 118); g.bezierCurveTo(cx - 40, 100, cx - 50, 30, cx, 10); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.ellipse(cx - 10, 50, 10, 26, -.3, 0, 7); g.fill(); break;
+    case 'leaf': g.fillStyle = col; g.beginPath(); g.moveTo(cx, 6); g.quadraticCurveTo(cx + 56, 50, cx, 122); g.quadraticCurveTo(cx - 56, 50, cx, 6); g.fill(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, 14); g.lineTo(cx, 120); for(let k = 0; k < 4; k++){ const y = 34 + k*20; g.moveTo(cx, y + 8); g.lineTo(cx - 22, y - 6); g.moveTo(cx, y + 8); g.lineTo(cx + 22, y - 6); } g.stroke(); break;
+    case 'snowflake': g.translate(cx, cy); g.strokeStyle = col; g.shadowColor = 'rgba(190,225,255,.9)'; g.shadowBlur = 6; for(let i = 0; i < 6; i++){ g.save(); g.rotate(i*Math.PI/3); g.lineWidth = 5; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -54); g.moveTo(0, -26); g.lineTo(-15, -40); g.moveTo(0, -26); g.lineTo(15, -40); g.stroke(); g.restore(); } break;
+    case 'confetti': g.fillStyle = col; g.fillRect(cx - 22, cy - 40, 44, 80); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(cx - 22, cy - 40, 14, 80); break;
+    case 'heart': { g.fillStyle = col; g.beginPath(); for(let i = 0; i <= 60; i++){ const t = i/60*Math.PI*2, x = 16*Math.pow(Math.sin(t), 3), y = 13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t); g.lineTo(cx + x*3.6, cy - 4 - y*3.6); } g.fill(); g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(cx - 24, cy - 24, 10, 15, -.6, 0, 7); g.fill(); break; }
+    case 'balloon': g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, 92); g.quadraticCurveTo(cx - 8, 110, cx + 2, 127); g.stroke(); { const gr = g.createRadialGradient(cx - 14, 34, 4, cx, 50, 48); gr.addColorStop(0, '#fff'); gr.addColorStop(.25, col); gr.addColorStop(1, col); g.fillStyle = gr; } g.beginPath(); g.ellipse(cx, 50, 34, 42, 0, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.moveTo(cx - 6, 96); g.lineTo(cx + 6, 96); g.lineTo(cx, 88); g.fill(); break;
+    case 'lantern': glow(64, col, .35); g.strokeStyle = '#d9a520'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, 22); g.stroke(); { const gr = g.createRadialGradient(cx, 62, 4, cx, 62, 46); gr.addColorStop(0, '#fff3c0'); gr.addColorStop(.35, col); gr.addColorStop(1, col); g.fillStyle = gr; } g.beginPath(); g.ellipse(cx, 62, 40, 34, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(120,20,0,.45)'; g.lineWidth = 2; for(const k of [-.55, 0, .55]){ g.beginPath(); g.ellipse(cx, 62, 40*Math.abs(k) || 1, 34, 0, 0, 7); g.stroke(); } g.fillStyle = '#e8b62c'; g.fillRect(cx - 18, 24, 36, 8); g.fillRect(cx - 18, 92, 36, 8); g.strokeStyle = '#ffcf40'; g.lineWidth = 2; for(let k = -8; k <= 8; k += 4){ g.beginPath(); g.moveTo(cx + k, 100); g.lineTo(cx + k*1.3, 126); g.stroke(); } break;
+    case 'bat': g.fillStyle = col; g.beginPath(); g.moveTo(cx, 54); g.quadraticCurveTo(cx - 30, 24, cx - 62, 40); g.quadraticCurveTo(cx - 50, 52, cx - 52, 66); g.quadraticCurveTo(cx - 40, 58, cx - 30, 70); g.quadraticCurveTo(cx - 20, 62, cx - 10, 76); g.lineTo(cx, 70); g.lineTo(cx + 10, 76); g.quadraticCurveTo(cx + 20, 62, cx + 30, 70); g.quadraticCurveTo(cx + 40, 58, cx + 52, 66); g.quadraticCurveTo(cx + 50, 52, cx + 62, 40); g.quadraticCurveTo(cx + 30, 24, cx, 54); g.fill(); g.beginPath(); g.ellipse(cx, 60, 10, 14, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(cx - 8, 50); g.lineTo(cx - 9, 38); g.lineTo(cx - 2, 48); g.moveTo(cx + 8, 50); g.lineTo(cx + 9, 38); g.lineTo(cx + 2, 48); g.fill(); g.fillStyle = '#ffcc33'; g.fillRect(cx - 5, 56, 3, 3); g.fillRect(cx + 2, 56, 3, 3); break;
+    case 'feather': g.fillStyle = col; g.beginPath(); g.moveTo(cx, 6); g.bezierCurveTo(cx + 34, 30, cx + 24, 90, cx, 116); g.bezierCurveTo(cx - 24, 90, cx - 34, 30, cx, 6); g.fill(); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, 10); g.lineTo(cx, 126); g.stroke(); break;
+    case 'sun': glow(64, col, .4); g.translate(cx, cy); g.fillStyle = col; for(let i = 0; i < 12; i++){ g.rotate(Math.PI/6); g.beginPath(); g.moveTo(-6, -32); g.lineTo(0, -58); g.lineTo(6, -32); g.fill(); } { const gr = g.createRadialGradient(-8, -8, 4, 0, 0, 30); gr.addColorStop(0, '#fffbe0'); gr.addColorStop(1, col); g.fillStyle = gr; } g.beginPath(); g.arc(0, 0, 30, 0, 7); g.fill(); break;
+    case 'waterBall': { const gr = g.createRadialGradient(cx, cy, 30, cx, cy, 58); gr.addColorStop(0, 'rgba(255,255,255,.05)'); gr.addColorStop(.8, col); gr.addColorStop(1, 'rgba(255,255,255,.9)'); g.fillStyle = gr; } g.beginPath(); g.arc(cx, cy, 58, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(cx - 22, cy - 24, 12, 7, -.7, 0, 7); g.fill(); break;
+    case 'vnFlag': g.fillStyle = '#9a8060'; g.fillRect(8, 14, 5, 110); g.fillStyle = col; g.fillRect(13, 18, 108, 72); g.fillStyle = '#FFDA00'; star(67, 55, 26, 10.5, 5); g.fill(); break;
+    case 'envelope': g.fillStyle = col; g.beginPath(); g.roundRect ? g.roundRect(cx - 34, 10, 68, 108, 8) : g.rect(cx - 34, 10, 68, 108); g.fill(); g.fillStyle = 'rgba(0,0,0,.15)'; g.beginPath(); g.moveTo(cx - 34, 16); g.lineTo(cx, 48); g.lineTo(cx + 34, 16); g.fill(); g.fillStyle = '#ffd54f'; g.beginPath(); g.arc(cx, 72, 16, 0, 7); g.fill(); g.strokeStyle = '#c62828'; g.lineWidth = 3; g.beginPath(); g.arc(cx, 72, 10, 0, 7); g.stroke(); g.strokeStyle = '#ffd54f'; g.lineWidth = 2; g.strokeRect(cx - 28, 100, 56, 10); break;
+    case 'tomato': { const gr = g.createRadialGradient(cx - 14, cy - 10, 4, cx, cy + 4, 52); gr.addColorStop(0, '#ff8a80'); gr.addColorStop(.4, col); gr.addColorStop(1, '#8e0000'); g.fillStyle = gr; } g.beginPath(); g.ellipse(cx, cy + 6, 54, 48, 0, 0, 7); g.fill(); g.fillStyle = '#43a047'; star(cx, cy - 38, 22, 7, 5); g.fill(); break;
+    case 'festivalLantern': glow(64, col, .45); g.fillStyle = col; star(cx, cy, 60, 26, 5); g.fill(); g.strokeStyle = '#ffe082'; g.lineWidth = 3; g.stroke(); { const gr = g.createRadialGradient(cx, cy, 2, cx, cy, 30); gr.addColorStop(0, 'rgba(255,250,210,.95)'); gr.addColorStop(1, 'rgba(255,250,210,0)'); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, 30, 0, 7); g.fill(); } if(gl) emo(gl, cx, cy + 4, 40); break;
+    case 'skyLantern': glow(64, '#ff9800', .5); { const gr = g.createLinearGradient(0, 14, 0, 110); gr.addColorStop(0, '#fff3d0'); gr.addColorStop(1, col); g.fillStyle = gr; } g.beginPath(); g.moveTo(cx - 34, 14); g.quadraticCurveTo(cx, 2, cx + 34, 14); g.lineTo(cx + 24, 106); g.lineTo(cx - 24, 106); g.closePath(); g.fill(); { const gr = g.createRadialGradient(cx, 100, 1, cx, 100, 16); gr.addColorStop(0, '#fff'); gr.addColorStop(.4, '#ffeb3b'); gr.addColorStop(1, 'rgba(255,120,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(cx, 100, 16, 0, 7); g.fill(); } break;
+    case 'lotusLantern': glow(64, '#ffd54f', .35); for(const [a, r, cc] of [[-1.1, 46, col], [1.1, 46, col], [-.55, 50, col], [.55, 50, col], [0, 54, '#fff']]){ g.save(); g.translate(cx, 96); g.rotate(a); g.fillStyle = cc; g.globalAlpha = .92; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-20, -r*.5, -12, -r, 0, -r); g.bezierCurveTo(12, -r, 20, -r*.5, 0, 0); g.fill(); g.restore(); } g.globalAlpha = 1; g.fillStyle = '#66bb6a'; g.beginPath(); g.ellipse(cx, 100, 44, 9, 0, 0, 7); g.fill(); { const gr = g.createRadialGradient(cx, 56, 1, cx, 56, 14); gr.addColorStop(0, '#fff'); gr.addColorStop(.4, '#ffeb3b'); gr.addColorStop(1, 'rgba(255,150,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(cx, 56, 14, 0, 7); g.fill(); } break;
+    case 'moon': { glow(64, 'rgba(255,240,200,.55)'); const gr = g.createRadialGradient(cx - 10, cy - 10, 6, cx, cy, 44); gr.addColorStop(0, '#fffdf2'); gr.addColorStop(1, col); g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, 42, 0, 7); g.fill(); g.fillStyle = 'rgba(180,160,120,.22)'; for(const [x, y, r] of [[-14, -10, 9], [12, 8, 7], [-4, 18, 5], [16, -16, 4]]){ g.beginPath(); g.arc(cx + x, cy + y, r, 0, 7); g.fill(); }
+      if(gl === 'hangNga'){ g.fillStyle = 'rgba(90,70,40,.45)'; g.beginPath(); g.moveTo(cx - 6, cy + 34); g.lineTo(cx - 3, cy + 6); g.lineTo(cx + 3, cy + 6); g.lineTo(cx + 6, cy + 34); g.fill(); g.beginPath(); g.ellipse(cx, cy - 4, 24, 14, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(cx + 20, cy + 26, 6, 4, 0, 0, 7); g.ellipse(cx + 24, cy + 19, 1.6, 6, .2, 0, 7); g.ellipse(cx + 21, cy + 19, 1.6, 6, -.1, 0, 7); g.fill(); }
+      break; }
+    case 'aurora': { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.45, col); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, W, H); const gx = g.createLinearGradient(0, 0, W, 0); gx.addColorStop(0, 'rgba(0,0,0,1)'); gx.addColorStop(.2, 'rgba(0,0,0,0)'); gx.addColorStop(.8, 'rgba(0,0,0,0)'); gx.addColorStop(1, 'rgba(0,0,0,1)'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = gx; g.fillRect(0, 0, W, H); break; }
+    case 'firecracker': { g.strokeStyle = '#8d6e63'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, H - 10); g.stroke(); for(let k = 0; k < 15; k++){ const y = 18 + k*32; for(const sd of [-1, 1]){ g.save(); g.translate(cx + sd*14, y + (sd > 0 ? 14 : 0)); g.rotate(sd*.45); g.fillStyle = k % 2 ? '#e53935' : '#c62828'; g.fillRect(-7, -14, 14, 28); g.fillStyle = '#ffd54f'; g.fillRect(-7, -14, 14, 4); g.fillRect(-7, 10, 14, 4); g.restore(); } } break; }
+    case 'sleigh': { g.strokeStyle = '#c8a050'; g.lineWidth = 3; g.beginPath(); g.moveTo(90, 80); g.lineTo(300, 74); g.stroke(); emo('🦌', 70, 64, 76); emo('🦌', 180, 60, 76); emo('🛷', 360, 80, 96); emo('🎅', 360, 46, 70); g.fillStyle = '#ff3b3b'; g.shadowColor = '#ff6060'; g.shadowBlur = 10; g.beginPath(); g.arc(34, 60, 7, 0, 7); g.fill(); break; }
+    case 'emoji': emo(gl, cx, cy + 6, 104); break;
+  }
+  const t = new THREE.CanvasTexture(c); lhCache[key] = t; return t;
+}
+const LH_ADD = {dot:1, firefly:1, sparkle:1, aurora:1};
+/* ---- Bộ máy hạt 3D ---- */
+const lhGrp = new THREE.Group(); lhGrp.visible = false; scene.add(lhGrp);
+let lhTheme = null, lhItems = [], lhFwLayers = [], lhAutoKey = '', lhNow = 0;
+const X0 = BW*.47, Z0 = BD*.47, Y0 = FLT, YH = BHF, SZ = BW*1.55;
+const pick = a => a[Math.floor(Math.random()*a.length)];
+function lhSprite(tex, add, w, h){
+  const m = new THREE.SpriteMaterial({map:tex, transparent:true, depthWrite:false, blending:add ? THREE.AdditiveBlending : THREE.NormalBlending});
+  const sp = new THREE.Sprite(m); sp.renderOrder = 9; sp.scale.set(w, h || w, 1); lhGrp.add(sp); return sp;
+}
+function lhPlace(it, top){ const ly = it.ly; it.x = rnd(-X0, X0); it.z = rnd(-Z0, Z0); it.y = top === 1 ? Y0 + YH + it.s*.5 : top === -1 ? Y0 - it.s*.5 : Y0 + Math.random()*YH; it.ph = Math.random()*TAU; it.k = Math.random(); it.dir = Math.random() < .5 ? -1 : 1; it.v = ly.v*(.75 + Math.random()*.5); }
+function lhClear(){ for(const it of lhItems){ lhGrp.remove(it.sp); it.sp.material.dispose(); } lhItems = []; lhFwLayers = []; while(lhGrp.children.length) lhGrp.remove(lhGrp.children[0]); }
+function lhBuild(th){
+  lhClear(); lhTheme = th; if(!th) return;
+  for(const ly of th.L){
+    if(ly.m === 'burst' || ly.m === 'firecracker'){ lhFwLayers.push(Object.assign({cd:.3}, ly)); if(ly.m === 'burst') continue; }
+    if(ly.m === 'firecracker'){ for(const sd of [-1, 1]){ const h = YH*.55, sp = lhSprite(lhTex('firecracker', ''), false, h*.25, h); lhItems.push({ly, sp, s:h, x:sd*X0*.92, y:Y0 + YH - h/2, z:-Z0*.55, ph:Math.random()*TAU, sd}); } continue; }
+    if(ly.m === 'sleigh'){ const w = ly.b*SZ*1.5, sp = lhSprite(lhTex('sleigh', ''), false, w, w/4); const it = {ly, sp, s:w, x:X0 + w, y:Y0 + YH*.82, z:Z0*.5, ph:0, gifts:[]};
+      for(let k = 0; k < 8; k++){ const gs = rnd(.04, .055)*SZ, gsp = lhSprite(lhTex('emoji', '', pick(['🎁', '🍬', '⭐', '🎁'])), false, gs); gsp.visible = false; it.gifts.push({sp:gsp, a:false, x:0, y:0, z:0, vy:0, r:Math.random()*TAU, s:gs}); }
+      lhItems.push(it); continue; }
+    if(ly.m === 'garland'){ const pts = []; for(let i = 0; i <= 40; i++){ const u = i/40, x = -X0 + u*2*X0; pts.push(new THREE.Vector3(x, Y0 + YH*.97 - YH*.14*(1 - (2*u - 1)**2), Z0*.8)); }
+      const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color:0x9e8a60, transparent:true, opacity:.7})); lhGrp.add(ln); }
+    const n = ly.m === 'collide' ? Math.max(2, ly.n - ly.n % 2) : ly.n;
+    for(let i = 0; i < n; i++){
+      const s = (ly.m === 'moon' ? ly.b*2.4 : rnd(ly.a, ly.b))*SZ, col = pick(ly.c), gl = ly.g.length ? pick(ly.g) : '';
+      const tex = ly.s === 'emoji' ? lhTex('emoji', '', gl) : ly.s === 'moon' ? lhTex('moon', col, ly.hangNga ? 'hangNga' : '') : lhTex(ly.s, col, ly.s === 'festivalLantern' ? gl : '');
+      const sp = lhSprite(tex, LH_ADD[ly.s], s, ly.s === 'confetti' ? s*.55 : s); if(ly.op) sp.material.opacity = ly.op;
+      const it = {ly, sp, s, i, n, r:Math.random()*TAU, vr:rnd(-1.5, 1.5)}; lhPlace(it, 0);
+      if(ly.m === 'garland'){ const u = (i + .5)/n; it.x = -X0 + u*2*X0; it.y = Y0 + YH*.97 - YH*.14*(1 - (2*u - 1)**2) - (ly.s === 'dot' ? 0 : s*.45); it.z = Z0*.8; }
+      if(ly.m === 'moon'){ it.x = X0*.55; it.y = Y0 + YH*.8; it.z = Z0*.95; }
+      if(ly.m === 'cake'){ it.x = -X0*.72; it.y = Y0 + s*.5; it.z = -Z0*.35; it.fl = [0, 1, 2].map(() => lhSprite(lhTex('firefly', '#FFB74D'), true, s*.18)); }
+      if(ly.m === 'aurora'){ sp.scale.set(BW*rnd(.45, .7), YH*rnd(.35, .55), 1); it.x = -X0 + (i + .5)/n*2*X0; it.y = Y0 + YH*rnd(.62, .82); it.z = Z0*.95; sp.material.map = lhTex('aurora', col); }
+      if(ly.m === 'collide'){ it.pair = i >> 1; it.side = i % 2 ? 1 : -1; it.parts = []; }
+      if(ly.m === 'pair'){ it.pair = i >> 1; }
+      lhItems.push(it);
+    }
+    if(ly.m === 'collide'){ const pool = []; const ds = ly.s === 'waterBall' ? 'dot' : ly.s === 'tomato' ? 'dot' : 'dot';
+      for(let k = 0; k < 90; k++){ const sp = lhSprite(lhTex(ds, pick(ly.c)), ly.s !== 'tomato', .1); sp.visible = false; pool.push({sp, a:false}); }
+      lhItems.filter(it => it.ly === ly).forEach(it => it.pool = pool); const pairs = {}; lhItems.filter(it => it.ly === ly).forEach(it => { (pairs[it.pair] = pairs[it.pair] || []).push(it); });
+      Object.values(pairs).forEach(p => lhPairReset(p, true)); }
+    if(ly.m === 'pair'){ const pairs = {}; lhItems.filter(it => it.ly === ly).forEach(it => { (pairs[it.pair] = pairs[it.pair] || []).push(it); }); Object.values(pairs).forEach(p => { const y = Y0 + YH*rnd(.45, .85), z = rnd(-Z0, Z0)*.6, d = Math.random() < .5 ? -1 : 1; p.forEach((it, j) => { it.dir = d; it.x = -d*(X0 + rnd(0, X0)) - d*j*.5; it.y = y + j*.3; it.z = z; it.mate = p; }); }); }
+  }
+}
+function lhPairReset(p, first){ const y = Y0 + YH*rnd(.3, .8), z = rnd(-Z0, Z0)*.7, mx = rnd(-X0, X0)*.4;
+  p.forEach(it => { it.tx = mx; it.x = it.side*X0*(first ? rnd(1, 2.2) : rnd(1, 1.4)); it.y = y + rnd(-.4, .4); it.ty = y; it.z = z; it.sp.visible = true; it.hit = false; }); }
+function lhPop(it){ const ly = it.ly, N = ly.s === 'waterBall' ? 16 : 22; let k = 0;
+  for(const q of it.pool){ if(q.a) continue; q.a = true; q.sp.visible = true; q.x = it.x; q.y = it.y; q.z = it.z; const t = Math.random()*TAU, sp = rnd(.8, 2.4); q.vx = Math.cos(t)*sp; q.vy = Math.sin(t)*sp + (ly.s === 'waterBall' ? 0 : .6); q.vz = rnd(-.8, .8); q.l = q.ml = rnd(.7, 1.3); q.s = it.s*rnd(.18, .35); q.sp.material.color.set(pick(ly.c)); if(++k >= N) break; } }
+function lhUpdate(dt, now){
+  if(!lhTheme) return; const t = now*.001; lhNow = t;
+  for(const it of lhItems){ const ly = it.ly, sp = it.sp, m = ly.m;
+    if(m === 'fall'){ it.y -= it.v*YH*dt; it.x += Math.sin(t*1.3 + it.ph)*ly.w*BW*1.2*dt; it.r += it.vr*dt; if(it.y < Y0 - it.s*.5) lhPlace(it, 1);
+      sp.material.rotation = it.r; if(ly.s === 'confetti' || ly.s === 'envelope' || ly.s === 'petal' || ly.s === 'leaf') sp.scale.x = it.s*(ly.s === 'confetti' ? .55 : 1)*Math.abs(Math.cos(t*2.2 + it.ph))*.9 + it.s*.1; }
+    else if(m === 'rise'){ it.y += it.v*YH*dt; it.x += Math.sin(t*.9 + it.ph)*ly.w*BW*dt; if(it.y > Y0 + YH + it.s*.5) lhPlace(it, -1); sp.material.rotation = Math.sin(t*1.2 + it.ph)*.12;
+      const e = Math.min(1, (it.y - Y0 + it.s*.5)/(YH*.12), (Y0 + YH + it.s*.5 - it.y)/(YH*.12)); sp.material.opacity = (ly.op || 1)*Math.max(0, e); }
+    else if(m === 'fly'){ it.x += it.dir*it.v*BW*1.4*dt; it.y += Math.sin(t*2 + it.ph)*.25*dt; if(Math.abs(it.x) > X0 + it.s){ lhPlace(it, 0); it.x = -it.dir*(X0 + it.s*.9); it.y = Y0 + YH*rnd(.35, .9); }
+      sp.scale.x = (it.dir > 0 ? -1 : 1)*it.s*(ly.s === 'bat' ? .75 + .25*Math.abs(Math.sin(t*9 + it.ph)) : 1); if(ly.s === 'vnFlag'){ sp.scale.x = it.s*(.86 + .14*Math.sin(t*5 + it.ph)); } }
+    else if(m === 'wander'){ const a = it.ph, ox = Math.sin(t*.31 + a)*X0*.9, oy = Y0 + YH*(.5 + .4*Math.sin(t*.23 + a*2)), oz = Math.cos(t*.27 + a*3)*Z0*.9; it.x = ox; it.y = oy; it.z = oz;
+      if(ly.s === 'firefly') sp.material.opacity = .45 + .55*Math.max(0, Math.sin(t*2.4 + a*5)); else sp.material.rotation = Math.sin(t*3 + a)*.2; }
+    else if(m === 'twinkle'){ const f = Math.max(0, Math.sin(t*2.2 + it.ph*3)); sp.material.opacity = f; const sc = it.s*(.5 + .7*f); sp.scale.set(sc, sc, 1); if(f < .02 && Math.random() < .02) lhPlace(it, 0); }
+    else if(m === 'garland'){ if(ly.s === 'dot'){ sp.material.opacity = .45 + .55*Math.max(0, Math.sin(t*3 + it.i*1.7)); } else sp.material.rotation = Math.sin(t*1.4 + it.i)*.08; }
+    else if(m === 'moon'){ it.y = Y0 + YH*.8 + Math.sin(t*.4)*.05; }
+    else if(m === 'bounce'){ it.x += it.dir*.25*dt; if(Math.abs(it.x) > X0) it.dir *= -1; it.y = Y0 + it.s*.5 + Math.abs(Math.sin(t*it.v*1.6 + it.ph))*YH*.55; sp.material.rotation = t*.6 + it.ph; }
+    else if(m === 'bloom'){ it.k += it.v*dt*1.2; if(it.k >= 1){ lhPlace(it, 0); it.k = 0; } const f = Math.sin(it.k*Math.PI); sp.scale.set(it.s*f, it.s*f, 1); sp.material.rotation = (1 - f)*.8*(it.dir); }
+    else if(m === 'pair'){ it.x += it.dir*it.v*BW*1.4*dt; it.y += Math.sin(t*1.6 + it.pair)*.15*dt; sp.scale.set((it.dir > 0 ? -1 : 1)*it.s, it.s*(.85 + .15*Math.sin(t*12 + it.i)), 1);
+      if(it.mate[0] === it && it.mate.every(o => Math.abs(o.x) > X0 + o.s*1.5 && Math.sign(o.x) === it.dir)){ const d = -it.dir, y = Y0 + YH*rnd(.45, .85), z = rnd(-Z0, Z0)*.6; it.mate.forEach((o, j) => { o.dir = d; o.x = -d*(X0 + o.s) - d*j*.5; o.y = y + j*.3; o.z = z; }); } }
+    else if(m === 'drift'){ it.x += it.dir*it.v*BW*1.6*dt; if(Math.abs(it.x) > X0 + it.s*.5){ it.x = -it.dir*(X0 + it.s*.4); it.z = rnd(-Z0, Z0); } it.y = Y0 + YH*.1 + it.s*.42 + Math.sin(t*1.3 + it.ph)*.04; sp.material.rotation = Math.sin(t*1.1 + it.ph)*.06; }
+    else if(m === 'cake'){ it.fl.forEach((f, j) => { f.position.set(it.x + (j - 1)*it.s*.16, it.y + it.s*.5, it.z - .01); const fl = .8 + .2*Math.sin(t*17 + j*2) + .1*Math.sin(t*31 + j); f.scale.set(it.s*.2*fl, it.s*.26*fl, 1); }); }
+    else if(m === 'aurora'){ it.x += Math.sin(t*.2 + it.ph)*.15*dt; sp.material.opacity = .35 + .3*Math.sin(t*.7 + it.ph); sp.material.rotation = Math.sin(t*.3 + it.ph)*.08; }
+    else if(m === 'firecracker'){ sp.material.rotation = Math.sin(t*20 + it.ph)*.03; }
+    else if(m === 'sleigh'){ it.x -= ly.v*BW*2.2*dt; it.y = Y0 + YH*.82 + Math.sin(t*1.5)*.12; if(it.x < -X0 - it.s){ it.x = X0 + it.s*1.2; it.z = rnd(-.2, .8)*Z0; }
+      if(Math.abs(it.x) < X0 && Math.random() < dt*1.6){ const q = it.gifts.find(o => !o.a); if(q){ q.a = true; q.sp.visible = true; q.x = it.x + it.s*.15; q.y = it.y - it.s*.06; q.z = it.z; q.vy = .2; q.vx = rnd(-.4, .4); } }
+      for(const q of it.gifts){ if(!q.a) continue; q.vy -= 1.1*dt; q.y += q.vy*dt; q.x += q.vx*dt; q.r += dt*2; q.sp.position.set(q.x, q.y, q.z); q.sp.material.rotation = q.r; if(q.y < Y0){ q.a = false; q.sp.visible = false; } } }
+    else if(m === 'collide'){ if(it.side < 0){ const mate = lhItems.find(o => o.ly === ly && o.pair === it.pair && o !== it);
+        if(!it.hit){ for(const o of [it, mate]){ const dx = o.tx - o.x; o.x += Math.sign(dx)*Math.min(Math.abs(dx), it.v*BW*2.2*dt); o.y += (o.ty - o.y)*Math.min(1, dt*1.5); }
+          if(Math.abs(it.x - mate.x) < (it.s + mate.s)*.45){ it.hit = mate.hit = true; it.sp.visible = mate.sp.visible = false; it.t0 = t; lhPop(it); lhPop(mate); } }
+        else if(t - it.t0 > rnd(.9, 2)) lhPairReset([it, mate]); }
+      it.sp.material.rotation += dt*it.side; }
+    sp.position.set(it.x, it.y, it.z);
+  }
+  /* hạt vỡ của các cặp va chạm */
+  const pools = new Set(lhItems.filter(o => o.pool).map(o => o.pool));
+  for(const pool of pools) for(const q of pool){ if(!q.a) continue; q.l -= dt; if(q.l <= 0){ q.a = false; q.sp.visible = false; continue; } q.vy -= 2.2*dt; q.x += q.vx*dt; q.y += q.vy*dt; q.z += q.vz*dt; if(q.y < Y0){ q.y = Y0; q.vy = 0; q.vx *= .5; }
+    q.sp.position.set(q.x, q.y, q.z); q.sp.scale.set(q.s, q.s, 1); q.sp.material.opacity = Math.min(1, q.l/q.ml*1.5); }
+  /* pháo hoa và dây pháo dùng chung hệ pháo hoa sẵn có */
+  if(lhFwLayers.length){
+    for(const f of lhFwLayers){ f.cd -= dt;
+      if(f.m === 'burst' && f.cd <= 0){ f.cd = rnd(.55, 1.3)*1.6/Math.max(1, f.n); const ty = FLT + BHF*rnd(.5, .85); fwSpawn(fwS, rnd(-.9, .9), FLT + .1, rnd(-.2, 1.4), rnd(-.3, .3), rnd(8, 10), 0, 3, {r:1, g:.85, b:.5}, true, ty, 0, 1); }
+      if(f.m === 'firecracker' && f.cd <= 0){ f.cd = rnd(.05, .16); const sd = Math.random() < .5 ? -1 : 1, x = sd*X0*.92, y = Y0 + YH*rnd(.45, .9), z = -Z0*.55;
+        for(let k = 0; k < 7; k++){ const c = col3(pick([0xffd740, 0xff5252, 0xffffff])); fwSpawn(fwS, x, y, z, rnd(-1.2, 1.2), rnd(-.6, 1.4), rnd(-.6, .6), rnd(.2, .45), c, false, 0, 2, .94); } } }
+    const th = {pal:(lhFwLayers.find(f => f.m === 'burst') || {c:LP.fw}).c, patterns:lhTheme.id === 'tet' ? ['flower', 'flower', 'sphere', 'ring', 'star', 'willow'] : ['sphere', 'heart', 'star', 'ring', 'flower']};
+    fwStep(fwS, dt, th); fwStep(fwB, dt, th);
+  }
+  if(fxMode === 6 && Math.random() < dt/30){ const k = lhAutoId(); if(k !== lhAutoKey) setFx(6); }
+}
+/* Nền phía sau hộp: bầu trời của lễ, hạ sáng để kính pha lê vẫn nổi */
+function lhSky(th){
+  const app = $('app'); if(!th){ app.style.background = ''; return; }
+  /* giữ sắc màu của bầu trời lễ nhưng hạ độ sáng (tối đa 30%) để kính pha lê vẫn nổi */
+  const mix = (h, cap) => { const c = new THREE.Color('#' + h), o = {}; c.getHSL(o); c.setHSL(o.h, Math.min(o.s, .75), Math.min(o.l, cap)); return '#' + c.getHexString(); };
+  const cap = th.night ? .32 : .26;
+  const mx = h => mix(h, cap);
+  app.style.background = `linear-gradient(180deg,${mx(th.sky[0])} 0%,${mx(th.sky[1])} 55%,${mx(th.sky[2])} 100%)`;
+}
+let LH_LIST = lhThemes(new Date());
+const lhById = id => LH_LIST.find(x => x.id === id);
+LH_LIST.forEach(th => FXN.push(th.e + ' ' + th.name));
+FXN[6] = '🗓 Tự động theo ngày (' + lhById(lhAutoId()).name + ')';
+function lhSet(i){
+  const th = i === 6 ? lhById(lhAutoKey = lhAutoId()) : i >= 7 ? LH_LIST[i - 7] : null;
+  lhGrp.visible = !!th; lhBuild(th); lhSky(th);
+  if(th){ fxFW.visible = lhFwLayers.length > 0; FXN[6] = '🗓 Tự động theo ngày (' + lhById(lhAutoKey || lhAutoId()).name + ')'; const o = $('fxSel') && $('fxSel').options[6]; if(o) o.textContent = FXN[6]; }
 }
 setFx(1);
 
